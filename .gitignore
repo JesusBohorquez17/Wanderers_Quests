@@ -1,0 +1,52 @@
+# Gradle, Loom & Stonecutter build outputs and caches
+.gradle/
+**/.gradle/
+.stonecutter/
+build/
+out/
+bin/
+versions/*/build/
+versions/*/.gradle/
+versions/*/run/
+
+# Keep Gradle Wrapper JAR tracked
+!gradle/wrapper/gradle-wrapper.jar
+
+# Minecraft / Fabric local runtime, logs & crash reports
+run/
+logs/
+crash-reports/
+hs_err_pid*.log
+replay_pid*.log
+
+# Environment variables, credentials & keys
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.jks
+*.keystore
+local.properties
+secrets.*
+credentials.*
+
+# Node / external tooling caches
+node_modules/
+
+# IDEs & Editors
+.idea/
+.vscode/
+.eclipse/
+.settings/
+.classpath
+.project
+*.iml
+*.ipr
+*.iws
+
+# OS temporary files
+.DS_Store
+Thumbs.db
+Desktop.ini
+*~

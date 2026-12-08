@@ -1,0 +1,30 @@
+{
+	"id": "wanderers_quests:rare_blaze_harvest",
+	"rarity": "RARE",
+	"min_rank": 3,
+	"archetype": "any",
+	"title_key": "quest.wanderers_quests.rare_blaze_harvest.title",
+	"description_key": "quest.wanderers_quests.rare_blaze_harvest.desc",
+	"objectives": [
+		{
+			"type": "KILL_ENTITY",
+			"target": "minecraft:blaze",
+			"count": 12
+		}
+	],
+	"rewards": {
+		"xp": 250,
+		"reputation": 60,
+		"items": [
+			{
+				"id": "minecraft:emerald",
+				"count": 12
+			},
+			{
+				"id": "minecraft:potion",
+				"count": 2,
+				"potion": "minecraft:fire_resistance"
+			}
+		]
+	}
+}

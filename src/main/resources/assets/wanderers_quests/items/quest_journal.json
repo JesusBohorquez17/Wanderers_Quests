@@ -1,0 +1,6 @@
+{
+	"model": {
+		"type": "minecraft:model",
+		"model": "wanderers_quests:item/quest_journal"
+	}
+}

@@ -1,0 +1,29 @@
+{
+	"id": "wanderers_quests:rare_outpost_scout",
+	"rarity": "RARE",
+	"min_rank": 3,
+	"archetype": "any",
+	"title_key": "quest.wanderers_quests.rare_outpost_scout.title",
+	"description_key": "quest.wanderers_quests.rare_outpost_scout.desc",
+	"objectives": [
+		{
+			"type": "VISIT_STRUCTURE",
+			"target": "minecraft:pillager_outpost",
+			"count": 1
+		}
+	],
+	"rewards": {
+		"xp": 250,
+		"reputation": 60,
+		"items": [
+			{
+				"id": "minecraft:emerald",
+				"count": 10
+			},
+			{
+				"id": "minecraft:golden_apple",
+				"count": 1
+			}
+		]
+	}
+}

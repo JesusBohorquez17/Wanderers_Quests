@@ -1,0 +1,29 @@
+{
+	"id": "wanderers_quests:common_zombie_hunt",
+	"rarity": "COMMON",
+	"min_rank": 1,
+	"archetype": "any",
+	"title_key": "quest.wanderers_quests.common_zombie_hunt.title",
+	"description_key": "quest.wanderers_quests.common_zombie_hunt.desc",
+	"objectives": [
+		{
+			"type": "KILL_ENTITY",
+			"target": "minecraft:zombie",
+			"count": 10
+		}
+	],
+	"rewards": {
+		"xp": 50,
+		"reputation": 10,
+		"items": [
+			{
+				"id": "minecraft:emerald",
+				"count": 2
+			},
+			{
+				"id": "minecraft:cooked_beef",
+				"count": 4
+			}
+		]
+	}
+}

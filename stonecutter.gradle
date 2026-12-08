@@ -1,0 +1,16 @@
+plugins {
+	id 'dev.kikugie.stonecutter'
+	id 'net.fabricmc.fabric-loom-remap' version "${loom_version}" apply false
+}
+
+stonecutter.active '1.21.1' /* [SC] DO NOT EDIT */
+
+tasks.register('cleanCollectedLibs', Delete) {
+	delete layout.buildDirectory.dir('libs')
+}
+
+tasks.register('chiseledBuild') {
+	group = 'build'
+	description = 'Compiles and collects remapped JARs for all configured Minecraft 1.21.x versions into build/libs/.'
+	dependsOn stonecutter.tasks.named('buildAndCollect').map { it.values() }
+}

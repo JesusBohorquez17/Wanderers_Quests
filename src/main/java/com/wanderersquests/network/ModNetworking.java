@@ -1,0 +1,216 @@
+package com.wanderersquests.network;
+
+import com.wanderersquests.config.ModConfig;
+import com.wanderersquests.network.payload.OpenNpcScreenPayload;
+import com.wanderersquests.network.payload.QuestActionPayload;
+import com.wanderersquests.network.payload.SyncQuestDataPayload;
+import com.wanderersquests.network.payload.SyncQuestDefinitionsPayload;
+import com.wanderersquests.progression.QuestAttachments;
+import com.wanderersquests.progression.QuestService;
+import com.wanderersquests.quest.QuestDefinition;
+import com.wanderersquests.quest.QuestManager;
+import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
+import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.minecraft.ChatFormatting;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
+
+import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.function.Function;
+import java.util.function.Predicate;
+
+public final class ModNetworking {
+	public static final double MAX_NPC_INTERACTION_DISTANCE_BLOCKS = 8.0D;
+	private static final double MAX_NPC_INTERACTION_DISTANCE_SQR =
+			MAX_NPC_INTERACTION_DISTANCE_BLOCKS * MAX_NPC_INTERACTION_DISTANCE_BLOCKS;
+
+	private static Predicate<Entity> validGuildNpcPredicate = entity -> true;
+	private static Function<Entity, String> npcArchetypeResolver = ModNetworking::defaultResolveNpcArchetype;
+
+	private ModNetworking() {
+	}
+
+	public static void setValidGuildNpcPredicate(Predicate<Entity> predicate) {
+		validGuildNpcPredicate = Objects.requireNonNull(predicate, "validGuildNpcPredicate");
+	}
+
+	public static void setNpcArchetypeResolver(Function<Entity, String> resolver) {
+		npcArchetypeResolver = Objects.requireNonNull(resolver, "npcArchetypeResolver");
+	}
+
+	public static void register() {
+		// Register S2C payloads
+		PayloadTypeRegistry.playS2C().register(SyncQuestDataPayload.TYPE, SyncQuestDataPayload.STREAM_CODEC);
+		PayloadTypeRegistry.playS2C().register(SyncQuestDefinitionsPayload.TYPE, SyncQuestDefinitionsPayload.STREAM_CODEC);
+		PayloadTypeRegistry.playS2C().register(OpenNpcScreenPayload.TYPE, OpenNpcScreenPayload.STREAM_CODEC);
+
+		// Register C2S payloads
+		PayloadTypeRegistry.playC2S().register(QuestActionPayload.TYPE, QuestActionPayload.STREAM_CODEC);
+
+		// Register C2S authoritative receiver
+		ServerPlayNetworking.registerGlobalReceiver(QuestActionPayload.TYPE, ModNetworking::handleQuestAction);
+
+		// Wire QuestService automatic S2C player data sync
+		QuestService.setSyncCallback(ModNetworking::syncQuestData);
+
+		// Sync definitions & player quest data on JOIN
+		ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
+			ServerPlayer player = handler.getPlayer();
+			syncQuestDefinitions(player);
+			if (!QuestService.refreshAllCollectObjectives(player)) {
+				syncQuestData(player);
+			}
+		});
+
+		// Re-sync player quest data after death/respawn or dimension win return
+		ServerPlayerEvents.AFTER_RESPAWN.register((oldPlayer, newPlayer, alive) -> syncQuestData(newPlayer));
+
+		// Sync updated quest catalog to all connected players after vanilla /reload
+		ServerLifecycleEvents.END_DATA_PACK_RELOAD.register((server, resourceManager, success) -> {
+			if (success) {
+				syncAllPlayers(server);
+			}
+		});
+	}
+
+	public static void syncQuestData(ServerPlayer player) {
+		if (player == null || player.connection == null) {
+			return;
+		}
+		if (ServerPlayNetworking.canSend(player, SyncQuestDataPayload.TYPE)) {
+			ServerPlayNetworking.send(player, new SyncQuestDataPayload(QuestAttachments.get(player).copy()));
+		}
+	}
+
+	public static void syncQuestDefinitions(ServerPlayer player) {
+		if (player == null || player.connection == null) {
+			return;
+		}
+		if (ServerPlayNetworking.canSend(player, SyncQuestDefinitionsPayload.TYPE)) {
+			List<com.wanderersquests.quest.QuestDefinition> definitions =
+					List.copyOf(QuestManager.getInstance().getAllQuests());
+			ServerPlayNetworking.send(player, new SyncQuestDefinitionsPayload(definitions));
+		}
+	}
+
+	public static void sendOpenNpcScreen(
+			ServerPlayer player,
+			int npcEntityId,
+			String archetype,
+			Component npcName,
+			List<ResourceLocation> offeredQuestIds
+	) {
+		if (player == null || player.connection == null) {
+			return;
+		}
+		syncQuestDefinitions(player);
+		syncQuestData(player);
+		if (ServerPlayNetworking.canSend(player, OpenNpcScreenPayload.TYPE)) {
+			ServerPlayNetworking.send(player, new OpenNpcScreenPayload(
+					npcEntityId,
+					archetype,
+					npcName,
+					offeredQuestIds
+			));
+		}
+	}
+
+	public static void syncAllPlayers(MinecraftServer server) {
+		if (server == null) {
+			return;
+		}
+		for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+			syncQuestDefinitions(player);
+			if (!QuestService.refreshAllCollectObjectives(player)) {
+				syncQuestData(player);
+			}
+		}
+	}
+
+	private static void handleQuestAction(QuestActionPayload payload, ServerPlayNetworking.Context context) {
+		context.server().execute(() -> {
+			ServerPlayer player = context.player();
+			if (player == null || !player.isAlive()) {
+				return;
+			}
+
+			QuestActionPayload.Action action = payload.action();
+			ResourceLocation questId = payload.questId();
+			int npcEntityId = payload.npcEntityId();
+
+			boolean requiresNpc = action == QuestActionPayload.Action.ACCEPT
+					|| action == QuestActionPayload.Action.TURN_IN;
+
+			if (requiresNpc || npcEntityId >= 0) {
+				if (npcEntityId < 0) {
+					player.sendSystemMessage(Component.translatable("quest.wanderers_quests.error.npc_invalid")
+							.withStyle(ChatFormatting.RED));
+					return;
+				}
+
+				Entity npcEntity = player.serverLevel().getEntity(npcEntityId);
+				if (npcEntity == null || !npcEntity.isAlive() || !validGuildNpcPredicate.test(npcEntity)) {
+					player.sendSystemMessage(Component.translatable("quest.wanderers_quests.error.npc_invalid")
+							.withStyle(ChatFormatting.RED));
+					return;
+				}
+
+				if (player.distanceToSqr(npcEntity) > MAX_NPC_INTERACTION_DISTANCE_SQR) {
+					player.sendSystemMessage(Component.translatable("quest.wanderers_quests.error.npc_too_far")
+							.withStyle(ChatFormatting.RED));
+					return;
+				}
+
+				String npcArchetype = npcArchetypeResolver.apply(npcEntity);
+
+				// For ACCEPT, also verify the quest is currently among the NPC's valid offers for this player
+				if (action == QuestActionPayload.Action.ACCEPT) {
+					List<ResourceLocation> validOffers = QuestService.generateOffers(player, npcArchetype, npcEntity.getUUID());
+					if (!validOffers.contains(questId)) {
+						player.sendSystemMessage(Component.translatable("quest.wanderers_quests.error.offer_unavailable")
+								.withStyle(ChatFormatting.RED));
+						return;
+					}
+				} else if (action == QuestActionPayload.Action.TURN_IN && !ModConfig.get().allowTurnInAtAnyNpc) {
+					Optional<QuestDefinition> def = QuestManager.getInstance().getQuest(questId);
+					if (def.isPresent() && !def.get().matchesNpcArchetype(npcArchetype)) {
+						player.sendSystemMessage(Component.translatable("quest.wanderers_quests.error.wrong_npc_archetype")
+								.withStyle(ChatFormatting.RED));
+						return;
+					}
+				}
+			}
+
+			QuestService.ActionResult result = switch (action) {
+				case ACCEPT -> QuestService.acceptQuest(player, questId);
+				case TURN_IN -> QuestService.turnInQuest(player, questId);
+				case ABANDON -> QuestService.abandonQuest(player, questId);
+				case PIN -> QuestService.toggleOrPinQuest(player, questId);
+			};
+
+			if (!result.success()) {
+				player.sendSystemMessage(result.message());
+			} else if (action != QuestActionPayload.Action.TURN_IN) {
+				// TURN_IN already dispatches its completion chat message inside QuestService
+				player.sendSystemMessage(result.message());
+			}
+		});
+	}
+
+	private static String defaultResolveNpcArchetype(Entity entity) {
+		for (String tag : entity.getTags()) {
+			if (tag.startsWith("wq_archetype:")) {
+				return tag.substring("wq_archetype:".length());
+			}
+		}
+		return "explorer";
+	}
+}

@@ -1,0 +1,29 @@
+{
+	"id": "wanderers_quests:uncommon_skeleton_purge",
+	"rarity": "UNCOMMON",
+	"min_rank": 2,
+	"archetype": "any",
+	"title_key": "quest.wanderers_quests.uncommon_skeleton_purge.title",
+	"description_key": "quest.wanderers_quests.uncommon_skeleton_purge.desc",
+	"objectives": [
+		{
+			"type": "KILL_ENTITY",
+			"target": "minecraft:skeleton",
+			"count": 15
+		}
+	],
+	"rewards": {
+		"xp": 120,
+		"reputation": 25,
+		"items": [
+			{
+				"id": "minecraft:emerald",
+				"count": 5
+			},
+			{
+				"id": "minecraft:arrow",
+				"count": 16
+			}
+		]
+	}
+}

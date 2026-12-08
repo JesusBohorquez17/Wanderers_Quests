@@ -1,0 +1,101 @@
+package com.wanderersquests.config;
+
+import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
+import com.google.gson.JsonParseException;
+import com.wanderersquests.WanderersQuestsMod;
+import net.fabricmc.loader.api.FabricLoader;
+
+import java.io.IOException;
+import java.io.Reader;
+import java.io.Writer;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+
+public final class ModConfig {
+	private static final Gson GSON = new GsonBuilder()
+			.setPrettyPrinting()
+			.disableHtmlEscaping()
+			.create();
+
+	private static ModConfig instance;
+
+	public boolean npcInvulnerable = true;
+	public int questRotationTicks = 24000;
+	public int abandonCooldownTicks = 6000;
+	public double reputationMultiplier = 1.0;
+	public double rewardXpMultiplier = 1.0;
+	public int explorationCheckIntervalTicks = 40;
+	public boolean allowTurnInAtAnyNpc = true;
+	public boolean hudEnabled = true;
+
+	public static ModConfig get() {
+		if (instance == null) {
+			load();
+		}
+		return instance;
+	}
+
+	public static Path getConfigPath() {
+		return FabricLoader.getInstance()
+				.getConfigDir()
+				.resolve(WanderersQuestsMod.MOD_ID + ".json");
+	}
+
+	public static ModConfig load() {
+		Path path = getConfigPath();
+		ModConfig loaded = null;
+
+		if (Files.exists(path)) {
+			try (Reader reader = Files.newBufferedReader(path, StandardCharsets.UTF_8)) {
+				loaded = GSON.fromJson(reader, ModConfig.class);
+			} catch (IOException | JsonParseException e) {
+				WanderersQuestsMod.LOGGER.error("Failed to read config file at {}; falling back to defaults.", path, e);
+			}
+		}
+
+		if (loaded == null) {
+			loaded = new ModConfig();
+		}
+
+		loaded.validate();
+		instance = loaded;
+		save();
+		return instance;
+	}
+
+	public static void save() {
+		if (instance == null) {
+			instance = new ModConfig();
+		}
+
+		Path path = getConfigPath();
+		try {
+			Files.createDirectories(path.getParent());
+			try (Writer writer = Files.newBufferedWriter(path, StandardCharsets.UTF_8)) {
+				GSON.toJson(instance, writer);
+			}
+		} catch (IOException e) {
+			WanderersQuestsMod.LOGGER.error("Failed to save config file at {}.", path, e);
+		}
+	}
+
+	private void validate() {
+		if (questRotationTicks < 1) {
+			questRotationTicks = 24000;
+		}
+		if (abandonCooldownTicks < 0) {
+			abandonCooldownTicks = 0;
+		}
+		if (explorationCheckIntervalTicks < 1) {
+			explorationCheckIntervalTicks = 40;
+		}
+		if (Double.isNaN(reputationMultiplier) || Double.isInfinite(reputationMultiplier) || reputationMultiplier < 0.0) {
+			reputationMultiplier = 1.0;
+		}
+		if (Double.isNaN(rewardXpMultiplier) || Double.isInfinite(rewardXpMultiplier) || rewardXpMultiplier < 0.0) {
+			rewardXpMultiplier = 1.0;
+		}
+	}
+}

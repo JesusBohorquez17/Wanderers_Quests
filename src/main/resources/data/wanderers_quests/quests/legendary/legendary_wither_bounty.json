@@ -1,0 +1,29 @@
+{
+	"id": "wanderers_quests:legendary_wither_bounty",
+	"rarity": "LEGENDARY",
+	"min_rank": 5,
+	"archetype": "any",
+	"title_key": "quest.wanderers_quests.legendary_wither_bounty.title",
+	"description_key": "quest.wanderers_quests.legendary_wither_bounty.desc",
+	"objectives": [
+		{
+			"type": "KILL_BOSS",
+			"target": "minecraft:wither",
+			"count": 1
+		}
+	],
+	"rewards": {
+		"xp": 1200,
+		"reputation": 400,
+		"items": [
+			{
+				"id": "minecraft:emerald",
+				"count": 64
+			},
+			{
+				"id": "minecraft:netherite_ingot",
+				"count": 1
+			}
+		]
+	}
+}

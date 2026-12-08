@@ -1,0 +1,29 @@
+{
+	"id": "wanderers_quests:common_oak_gather",
+	"rarity": "COMMON",
+	"min_rank": 1,
+	"archetype": "any",
+	"title_key": "quest.wanderers_quests.common_oak_gather.title",
+	"description_key": "quest.wanderers_quests.common_oak_gather.desc",
+	"objectives": [
+		{
+			"type": "COLLECT_ITEM",
+			"target": "minecraft:oak_log",
+			"count": 32
+		}
+	],
+	"rewards": {
+		"xp": 50,
+		"reputation": 10,
+		"items": [
+			{
+				"id": "minecraft:emerald",
+				"count": 2
+			},
+			{
+				"id": "minecraft:torch",
+				"count": 16
+			}
+		]
+	}
+}

@@ -1,0 +1,29 @@
+{
+	"id": "wanderers_quests:uncommon_iron_supply",
+	"rarity": "UNCOMMON",
+	"min_rank": 2,
+	"archetype": "any",
+	"title_key": "quest.wanderers_quests.uncommon_iron_supply.title",
+	"description_key": "quest.wanderers_quests.uncommon_iron_supply.desc",
+	"objectives": [
+		{
+			"type": "COLLECT_ITEM",
+			"target": "minecraft:iron_ingot",
+			"count": 16
+		}
+	],
+	"rewards": {
+		"xp": 120,
+		"reputation": 25,
+		"items": [
+			{
+				"id": "minecraft:emerald",
+				"count": 5
+			},
+			{
+				"id": "minecraft:bread",
+				"count": 8
+			}
+		]
+	}
+}

@@ -1,0 +1,27 @@
+{
+	"schemaVersion": 1,
+	"id": "wanderers_quests",
+	"version": "${version}",
+	"name": "Wanderer's Quests",
+	"description": "Gremio de Aventureros: NPCs contratistas, misiones dinámicas en 5 niveles de rareza y progresión de rangos de aventurero.",
+	"authors": [
+		"Wanderer's Quests Team"
+	],
+	"license": "MIT",
+	"icon": "assets/wanderers_quests/icon.png",
+	"environment": "*",
+	"entrypoints": {
+		"main": [
+			"com.wanderersquests.WanderersQuestsMod"
+		],
+		"client": [
+			"com.wanderersquests.client.WanderersQuestsClient"
+		]
+	},
+	"depends": {
+		"fabricloader": ">=0.16.9",
+		"minecraft": "${minecraft_dependency}",
+		"java": ">=21",
+		"fabric-api": "${fabric_api_dependency}"
+	}
+}

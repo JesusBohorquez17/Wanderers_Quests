@@ -1,0 +1,128 @@
+plugins {
+	id 'net.fabricmc.fabric-loom-remap'
+	id 'maven-publish'
+}
+
+def mcVersion = stonecutter.current.version
+version = "${project.mod_version}+${mcVersion}"
+group = project.maven_group
+
+base {
+	archivesName = project.archives_base_name
+}
+
+repositories {
+}
+
+loom {
+	splitEnvironmentSourceSets()
+
+	mods {
+		"wanderers_quests" {
+			sourceSet sourceSets.main
+			sourceSet sourceSets.client
+		}
+	}
+
+	runConfigs.configureEach {
+		ideConfigGenerated = true
+		runDir = "../../run"
+	}
+}
+
+dependencies {
+	minecraft "com.mojang:minecraft:${project.property('minecraft_version')}"
+	mappings loom.officialMojangMappings()
+	modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
+	modImplementation "net.fabricmc.fabric-api:fabric-api:${project.property('fabric_api_version')}"
+}
+
+processResources {
+	def fullVersion = project.version.toString()
+	def mcDep = project.property('minecraft_dependency').toString()
+	def fapiDep = project.property('fabric_api_dependency').toString()
+	def modernRecipeIngredients = stonecutter.eval(mcVersion, '>=1.21.2')
+
+	inputs.property 'version', fullVersion
+	inputs.property 'minecraft_dependency', mcDep
+	inputs.property 'fabric_api_dependency', fapiDep
+	inputs.property 'modernRecipeIngredients', modernRecipeIngredients
+
+	filesMatching('fabric.mod.json') {
+		expand(
+				'version': fullVersion,
+				'minecraft_dependency': mcDep,
+				'fabric_api_dependency': fapiDep
+		)
+	}
+
+	if (modernRecipeIngredients) {
+		doLast {
+			def recipeFile = new File(destinationDir, 'data/wanderers_quests/recipe/quest_journal.json')
+			if (recipeFile.exists()) {
+				def json = groovy.json.JsonOutput.toJson([
+						type       : 'minecraft:crafting_shapeless',
+						category   : 'misc',
+						ingredients: [
+								'minecraft:book',
+								'minecraft:feather',
+								'minecraft:leather'
+						],
+						result     : [
+								count: 1,
+								id   : 'wanderers_quests:quest_journal'
+						]
+				])
+				recipeFile.setText(groovy.json.JsonOutput.prettyPrint(json) + '\n', 'UTF-8')
+			}
+		}
+	}
+}
+
+tasks.withType(JavaCompile).configureEach {
+	it.options.encoding = 'UTF-8'
+	it.options.release = 21
+}
+
+java {
+	withSourcesJar()
+
+	sourceCompatibility = JavaVersion.VERSION_21
+	targetCompatibility = JavaVersion.VERSION_21
+}
+
+def rootLicenseFile = rootProject.file('LICENSE')
+jar {
+	def archivesNameVal = base.archivesName.get()
+	inputs.property 'archivesName', archivesNameVal
+
+	from(rootLicenseFile) {
+		rename { "${it}_${archivesNameVal}" }
+	}
+}
+
+def collectDir = rootProject.layout.buildDirectory.dir('libs')
+def buildAndCollectTask = tasks.register('buildAndCollect', Copy) {
+	group = 'build'
+	description = 'Builds remapped mod JARs for this version and copies them into root build/libs/.'
+	dependsOn tasks.named('build')
+	from tasks.named('remapJar').map { it.archiveFile }
+	from tasks.named('remapSourcesJar').map { it.archiveFile }
+	into collectDir
+}
+
+tasks.named('build') {
+	finalizedBy buildAndCollectTask
+}
+
+publishing {
+	publications {
+		create('mavenJava', MavenPublication) {
+			artifactId = project.archives_base_name
+			from components.java
+		}
+	}
+
+	repositories {
+	}
+}

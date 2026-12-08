@@ -1,0 +1,29 @@
+{
+	"id": "wanderers_quests:epic_elder_guardian_slay",
+	"rarity": "EPIC",
+	"min_rank": 4,
+	"archetype": "any",
+	"title_key": "quest.wanderers_quests.epic_elder_guardian_slay.title",
+	"description_key": "quest.wanderers_quests.epic_elder_guardian_slay.desc",
+	"objectives": [
+		{
+			"type": "KILL_BOSS",
+			"target": "minecraft:elder_guardian",
+			"count": 1
+		}
+	],
+	"rewards": {
+		"xp": 500,
+		"reputation": 150,
+		"items": [
+			{
+				"id": "minecraft:emerald",
+				"count": 28
+			},
+			{
+				"id": "minecraft:diamond",
+				"count": 3
+			}
+		]
+	}
+}
