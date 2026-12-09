@@ -16,7 +16,6 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
-import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.locale.Language;
 import net.minecraft.network.chat.Component;
@@ -24,6 +23,7 @@ import net.minecraft.network.chat.FormattedText;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.item.ItemStack;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
@@ -32,17 +32,33 @@ import java.util.Optional;
 import java.util.Set;
 
 public class NpcContractScreen extends Screen {
-	private static final int VISIBLE_CARDS = 3;
 	private static final int CARD_HEIGHT = 50;
 	private static final int CARD_GAP = 4;
+	private static final double SCROLL_STEP_PIXELS = 27.0D;
+	private static final int SCROLLBAR_WIDTH = 6;
+	private static final int MIN_THUMB_HEIGHT = 20;
 
 	private final OpenNpcScreenPayload payload;
 	private int panelLeft;
 	private int panelTop;
 	private int panelWidth;
 	private int panelHeight;
-	private int scrollIndex = 0;
+
+	private int viewportLeft;
+	private int viewportTop;
+	private int viewportRight;
+	private int viewportBottom;
+	private int viewportHeight;
+
+	private int scrollbarX;
+	private int contentHeight;
+	private int maxScrollPixels;
+	private double scrollOffset = 0.0D;
+	private boolean draggingScrollbar = false;
+	private double scrollbarDragGrabOffset = 0.0D;
+
 	private List<ResourceLocation> displayedQuestIds = List.of();
+	private final List<ViewportClippedButton> cardButtons = new ArrayList<>();
 	private final List<HoveredItemSlot> itemSlots = new ArrayList<>();
 	private List<Component> pendingCardTooltip = null;
 
@@ -56,32 +72,31 @@ public class NpcContractScreen extends Screen {
 
 	public void refreshFromCache() {
 		rebuildDisplayedList();
-		clampScroll();
+		recomputeScrollMetrics();
 		this.rebuildWidgets();
 	}
 
 	@Override
 	protected void init() {
 		super.init();
-		this.panelWidth = Math.min(356, this.width - 20);
-		this.panelHeight = Math.min(232, this.height - 16);
+		this.cardButtons.clear();
+		this.draggingScrollbar = false;
+
+		this.panelWidth = Math.min(358, this.width - 20);
+		this.panelHeight = Math.min(236, this.height - 16);
 		this.panelLeft = (this.width - this.panelWidth) / 2;
 		this.panelTop = (this.height - this.panelHeight) / 2;
 
 		rebuildDisplayedList();
-		clampScroll();
+		recomputeScrollMetrics();
 
 		PlayerQuestData playerData = ClientQuestCache.getPlayerData();
 		long gameTime = Minecraft.getInstance().level != null ? Minecraft.getInstance().level.getGameTime() : 0L;
 
-		int cardsTop = this.panelTop + 42;
-		int cardWidth = this.panelWidth - (displayedQuestIds.size() > VISIBLE_CARDS ? 28 : 16);
 		int cardLeft = this.panelLeft + 8;
+		int cardWidth = getCardWidth();
 
-		int endIndex = Math.min(displayedQuestIds.size(), scrollIndex + VISIBLE_CARDS);
-		for (int idx = scrollIndex; idx < endIndex; idx++) {
-			int slotOffset = idx - scrollIndex;
-			int cardY = cardsTop + slotOffset * (CARD_HEIGHT + CARD_GAP);
+		for (int idx = 0; idx < displayedQuestIds.size(); idx++) {
 			ResourceLocation questId = displayedQuestIds.get(idx);
 			Optional<QuestDefinition> optionalDef = ClientQuestCache.getDefinition(questId);
 			if (optionalDef.isEmpty()) {
@@ -94,89 +109,92 @@ public class NpcContractScreen extends Screen {
 			int btnWidth = 72;
 			int btnHeight = 20;
 			int btnX = cardLeft + cardWidth - btnWidth - 6;
-			int btnY = cardY + (CARD_HEIGHT - btnHeight) / 2;
+			int baseOffsetY = idx * (CARD_HEIGHT + CARD_GAP) + (CARD_HEIGHT - btnHeight) / 2;
 
+			ViewportClippedButton actionBtn;
 			if (activeOpt.isPresent() && activeOpt.get().isReadyToTurnIn()) {
-				Button turnInBtn = Button.builder(
+				actionBtn = new ViewportClippedButton(
+						btnX,
+						this.viewportTop + baseOffsetY,
+						btnWidth,
+						btnHeight,
+						baseOffsetY,
 						Component.translatable("gui.wanderers_quests.button.turn_in").withStyle(ChatFormatting.GOLD),
 						btn -> {
 							playScrollSound();
 							WanderersQuestsClient.sendQuestAction(QuestActionPayload.Action.TURN_IN, questId, payload.npcEntityId());
-						}
-				).bounds(btnX, btnY, btnWidth, btnHeight).build();
-				this.addRenderableWidget(turnInBtn);
+						},
+						null
+				);
 			} else if (activeOpt.isPresent()) {
-				Button inProgressBtn = Button.builder(
+				actionBtn = new ViewportClippedButton(
+						btnX,
+						this.viewportTop + baseOffsetY,
+						btnWidth,
+						btnHeight,
+						baseOffsetY,
 						Component.translatable("gui.wanderers_quests.button.in_progress"),
 						btn -> {
-						}
-				).bounds(btnX, btnY, btnWidth, btnHeight).build();
-				inProgressBtn.active = false;
-				this.addRenderableWidget(inProgressBtn);
+						},
+						null
+				);
+				actionBtn.active = false;
 			} else {
-				Button acceptBtn = Button.builder(
-						Component.translatable("gui.wanderers_quests.button.accept"),
-						btn -> {
-							playScrollSound();
-							WanderersQuestsClient.sendQuestAction(QuestActionPayload.Action.ACCEPT, questId, payload.npcEntityId());
-						}
-				).bounds(btnX, btnY, btnWidth, btnHeight).build();
+				Component disabledTooltip = null;
+				boolean canAccept = true;
 
 				if (playerData.getRank() < def.minRank()) {
-					acceptBtn.active = false;
+					canAccept = false;
 					AdventurerRank req = AdventurerRank.fromLevel(def.minRank());
-					acceptBtn.setTooltip(Tooltip.create(Component.translatable(
+					disabledTooltip = Component.translatable(
 							"quest.wanderers_quests.error.rank_too_low",
 							req.getLevel(),
 							req.getDisplayName(),
 							def.getTitle()
-					)));
+					);
 				} else if (playerData.getActiveQuests().size() >= playerData.getAdventurerRank().getMaxActiveQuests()) {
-					acceptBtn.active = false;
-					acceptBtn.setTooltip(Tooltip.create(Component.translatable(
+					canAccept = false;
+					disabledTooltip = Component.translatable(
 							"quest.wanderers_quests.error.max_active_reached",
 							playerData.getAdventurerRank().getMaxActiveQuests()
-					)));
+					);
 				} else if (playerData.isOnCooldown(questId, gameTime)) {
-					acceptBtn.active = false;
+					canAccept = false;
 					long secs = Math.max(1L, (playerData.getRemainingCooldownTicks(questId, gameTime) + 19L) / 20L);
-					acceptBtn.setTooltip(Tooltip.create(Component.translatable(
+					disabledTooltip = Component.translatable(
 							"quest.wanderers_quests.error.on_cooldown",
 							secs,
 							def.getTitle()
-					)));
+					);
 				}
 
-				this.addRenderableWidget(acceptBtn);
+				actionBtn = new ViewportClippedButton(
+						btnX,
+						this.viewportTop + baseOffsetY,
+						btnWidth,
+						btnHeight,
+						baseOffsetY,
+						Component.translatable("gui.wanderers_quests.button.accept"),
+						btn -> {
+							playScrollSound();
+							WanderersQuestsClient.sendQuestAction(QuestActionPayload.Action.ACCEPT, questId, payload.npcEntityId());
+						},
+						disabledTooltip
+				);
+				actionBtn.active = canAccept;
 			}
+
+			this.cardButtons.add(actionBtn);
+			this.addRenderableWidget(actionBtn);
 		}
 
-		if (displayedQuestIds.size() > VISIBLE_CARDS) {
-			int scrollBtnX = this.panelLeft + this.panelWidth - 18;
-			Button upBtn = Button.builder(Component.literal("▲"), btn -> {
-				if (scrollIndex > 0) {
-					scrollIndex--;
-					this.rebuildWidgets();
-				}
-			}).bounds(scrollBtnX, cardsTop, 12, 20).build();
-			upBtn.active = scrollIndex > 0;
-			this.addRenderableWidget(upBtn);
-
-			Button downBtn = Button.builder(Component.literal("▼"), btn -> {
-				if (scrollIndex + VISIBLE_CARDS < displayedQuestIds.size()) {
-					scrollIndex++;
-					this.rebuildWidgets();
-				}
-			}).bounds(scrollBtnX, cardsTop + VISIBLE_CARDS * (CARD_HEIGHT + CARD_GAP) - CARD_GAP - 20, 12, 20).build();
-			downBtn.active = scrollIndex + VISIBLE_CARDS < displayedQuestIds.size();
-			this.addRenderableWidget(downBtn);
-		}
+		updateCardButtonPositions();
 
 		int closeWidth = 84;
 		this.addRenderableWidget(Button.builder(
 				Component.translatable("gui.wanderers_quests.button.close"),
 				btn -> this.onClose()
-		).bounds(this.panelLeft + (this.panelWidth - closeWidth) / 2, this.panelTop + this.panelHeight - 23, closeWidth, 18).build());
+		).bounds(this.panelLeft + (this.panelWidth - closeWidth) / 2, this.panelTop + this.panelHeight - 22, closeWidth, 18).build());
 	}
 
 	private void rebuildDisplayedList() {
@@ -198,28 +216,77 @@ public class NpcContractScreen extends Screen {
 		this.displayedQuestIds = List.copyOf(ordered);
 	}
 
+	private void recomputeScrollMetrics() {
+		this.viewportLeft = this.panelLeft + 6;
+		this.viewportTop = this.panelTop + 40;
+		this.viewportBottom = this.panelTop + this.panelHeight - 27;
+		this.viewportHeight = Math.max(CARD_HEIGHT, this.viewportBottom - this.viewportTop);
+		this.scrollbarX = this.panelLeft + this.panelWidth - 13;
+
+		int count = this.displayedQuestIds.size();
+		this.contentHeight = count == 0 ? 0 : count * CARD_HEIGHT + (count - 1) * CARD_GAP;
+		this.maxScrollPixels = Math.max(0, this.contentHeight - this.viewportHeight);
+		this.viewportRight = this.maxScrollPixels > 0
+				? (this.scrollbarX - 3)
+				: (this.panelLeft + this.panelWidth - 6);
+
+		clampScroll();
+	}
+
+	private int getCardWidth() {
+		return this.maxScrollPixels > 0 ? (this.panelWidth - 25) : (this.panelWidth - 16);
+	}
+
+	private int getScrollPixels() {
+		return (int) Math.round(this.scrollOffset);
+	}
+
 	private void clampScroll() {
-		int maxScroll = Math.max(0, displayedQuestIds.size() - VISIBLE_CARDS);
-		if (scrollIndex > maxScroll) {
-			scrollIndex = maxScroll;
+		if (this.scrollOffset > this.maxScrollPixels) {
+			this.scrollOffset = this.maxScrollPixels;
 		}
-		if (scrollIndex < 0) {
-			scrollIndex = 0;
+		if (this.scrollOffset < 0.0D) {
+			this.scrollOffset = 0.0D;
 		}
+	}
+
+	private void updateCardButtonPositions() {
+		int scrollPx = getScrollPixels();
+		for (ViewportClippedButton btn : this.cardButtons) {
+			btn.updateScrollPosition(this.viewportTop, this.viewportBottom, scrollPx);
+		}
+	}
+
+	private boolean isInsideViewport(double x, double y) {
+		return x >= this.viewportLeft && x < this.viewportRight
+				&& y >= this.viewportTop && y < this.viewportBottom;
+	}
+
+	private int getScrollbarThumbHeight() {
+		if (this.maxScrollPixels <= 0 || this.contentHeight <= 0) {
+			return this.viewportHeight;
+		}
+		int computed = Math.round((float) this.viewportHeight * this.viewportHeight / (float) this.contentHeight);
+		return Math.max(MIN_THUMB_HEIGHT, Math.min(this.viewportHeight, computed));
+	}
+
+	private int getScrollbarThumbTop(int thumbHeight) {
+		if (this.maxScrollPixels <= 0) {
+			return this.viewportTop;
+		}
+		int trackRange = Math.max(1, this.viewportHeight - thumbHeight);
+		float ratio = (float) (this.scrollOffset / (double) this.maxScrollPixels);
+		return this.viewportTop + Math.round(ratio * trackRange);
 	}
 
 	@Override
 	public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
-		if (displayedQuestIds.size() > VISIBLE_CARDS) {
-			int prev = scrollIndex;
-			if (scrollY < 0) {
-				scrollIndex++;
-			} else if (scrollY > 0) {
-				scrollIndex--;
-			}
+		if (this.maxScrollPixels > 0 && scrollY != 0.0D) {
+			double prev = this.scrollOffset;
+			this.scrollOffset -= scrollY * SCROLL_STEP_PIXELS;
 			clampScroll();
-			if (prev != scrollIndex) {
-				this.rebuildWidgets();
+			if (Double.compare(prev, this.scrollOffset) != 0) {
+				updateCardButtonPositions();
 				return true;
 			}
 		}
@@ -227,20 +294,70 @@ public class NpcContractScreen extends Screen {
 	}
 
 	@Override
+	public boolean mouseClicked(double mouseX, double mouseY, int button) {
+		if (button == 0 && this.maxScrollPixels > 0
+				&& mouseX >= this.scrollbarX - 1 && mouseX <= this.scrollbarX + SCROLLBAR_WIDTH + 1
+				&& mouseY >= this.viewportTop && mouseY < this.viewportBottom) {
+			int thumbHeight = getScrollbarThumbHeight();
+			int thumbTop = getScrollbarThumbTop(thumbHeight);
+			this.draggingScrollbar = true;
+
+			if (mouseY >= thumbTop && mouseY <= thumbTop + thumbHeight) {
+				this.scrollbarDragGrabOffset = mouseY - thumbTop;
+			} else {
+				this.scrollbarDragGrabOffset = thumbHeight / 2.0D;
+				applyScrollbarDrag(mouseY, thumbHeight);
+			}
+			return true;
+		}
+		return super.mouseClicked(mouseX, mouseY, button);
+	}
+
+	@Override
+	public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) {
+		if (this.draggingScrollbar && button == 0 && this.maxScrollPixels > 0) {
+			applyScrollbarDrag(mouseY, getScrollbarThumbHeight());
+			return true;
+		}
+		return super.mouseDragged(mouseX, mouseY, button, dragX, dragY);
+	}
+
+	@Override
+	public boolean mouseReleased(double mouseX, double mouseY, int button) {
+		if (button == 0 && this.draggingScrollbar) {
+			this.draggingScrollbar = false;
+			return true;
+		}
+		return super.mouseReleased(mouseX, mouseY, button);
+	}
+
+	private void applyScrollbarDrag(double mouseY, int thumbHeight) {
+		int trackRange = Math.max(1, this.viewportHeight - thumbHeight);
+		double targetThumbTop = mouseY - this.scrollbarDragGrabOffset;
+		double ratio = (targetThumbTop - this.viewportTop) / (double) trackRange;
+		double clampedRatio = Math.max(0.0D, Math.min(1.0D, ratio));
+		this.scrollOffset = clampedRatio * this.maxScrollPixels;
+		clampScroll();
+		updateCardButtonPositions();
+	}
+
+	@Override
 	public void renderBackground(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
 		// 1. Blur 3D world once and draw vanilla dark gradient veil
 		super.renderBackground(graphics, mouseX, mouseY, partialTick);
 
-		// 2. Draw crisp custom panel, header, cards, text, and reward item icons AFTER blur
+		// 2. Draw crisp custom panel, fixed header/footer separators, scissored cards, and scrollbar AFTER blur
 		this.itemSlots.clear();
 		this.pendingCardTooltip = null;
 
 		graphics.fill(panelLeft, panelTop, panelLeft + panelWidth, panelTop + panelHeight, 0xEC12151C);
 		graphics.renderOutline(panelLeft, panelTop, panelWidth, panelHeight, 0xFFD4A037);
 		graphics.fill(panelLeft + 2, panelTop + 37, panelLeft + panelWidth - 2, panelTop + 38, 0x66D4A037);
+		graphics.fill(panelLeft + 2, panelTop + panelHeight - 25, panelLeft + panelWidth - 2, panelTop + panelHeight - 24, 0x44D4A037);
 
 		renderHeader(graphics);
 		renderCards(graphics, mouseX, mouseY);
+		renderScrollbar(graphics, mouseX, mouseY);
 	}
 
 	@Override
@@ -248,17 +365,27 @@ public class NpcContractScreen extends Screen {
 		// Calls renderBackground(...) once, then renders all widget buttons crisp on top
 		super.render(graphics, mouseX, mouseY, partialTick);
 
-		// 3. Render floating tooltips last so they appear above both cards and buttons
-		boolean renderedItemTooltip = false;
+		// 3. Render floating tooltips last (strictly inside viewport bounds for scrollable card items/buttons)
+		if (!isInsideViewport(mouseX, mouseY)) {
+			return;
+		}
+
 		for (HoveredItemSlot slot : itemSlots) {
 			if (mouseX >= slot.x() && mouseX < slot.x() + 16 && mouseY >= slot.y() && mouseY < slot.y() + 16) {
 				graphics.renderTooltip(this.font, slot.stack(), mouseX, mouseY);
-				renderedItemTooltip = true;
-				break;
+				return;
 			}
 		}
 
-		if (!renderedItemTooltip && pendingCardTooltip != null) {
+		for (ViewportClippedButton btn : cardButtons) {
+			Component disabledReason = btn.getDisabledTooltipIfHovered(mouseX, mouseY);
+			if (disabledReason != null) {
+				graphics.renderTooltip(this.font, this.font.split(disabledReason, 210), mouseX, mouseY);
+				return;
+			}
+		}
+
+		if (pendingCardTooltip != null) {
 			graphics.renderComponentTooltip(this.font, pendingCardTooltip, mouseX, mouseY);
 		}
 	}
@@ -268,13 +395,26 @@ public class NpcContractScreen extends Screen {
 		PlayerQuestData data = ClientQuestCache.getPlayerData();
 		AdventurerRank rank = data.getAdventurerRank();
 
-		graphics.drawString(this.font, payload.npcName().copy().withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD),
-				panelLeft + 8, panelTop + 7, 0xFFFFAA00, true);
-		graphics.drawString(this.font, archetype.getTitleDisplayName().withStyle(ChatFormatting.GRAY),
-				panelLeft + 8, panelTop + 19, 0xFFB8B8B8, false);
-
 		int barWidth = 136;
 		int barX = panelLeft + panelWidth - barWidth - 8;
+		int leftMaxWidth = Math.max(60, barX - (panelLeft + 8) - 6);
+
+		drawClippedComponent(
+				graphics,
+				payload.npcName().copy().withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD),
+				panelLeft + 8,
+				panelTop + 7,
+				leftMaxWidth,
+				0xFFFFAA00
+		);
+
+		Component subtitleWithCount = Component.translatable(
+				"gui.wanderers_quests.npc.subtitle_with_count",
+				archetype.getTitleDisplayName().withStyle(ChatFormatting.GRAY),
+				Component.literal(String.valueOf(displayedQuestIds.size())).withStyle(ChatFormatting.AQUA)
+		);
+		drawClippedComponent(graphics, subtitleWithCount, panelLeft + 8, panelTop + 19, leftMaxWidth, 0xFFB8B8B8);
+
 		Component rankHeader = Component.translatable(
 				"gui.wanderers_quests.header.rank_and_active",
 				rank.getLevel(),
@@ -311,103 +451,134 @@ public class NpcContractScreen extends Screen {
 	}
 
 	private void renderCards(GuiGraphics graphics, int mouseX, int mouseY) {
-		int cardsTop = this.panelTop + 42;
 		if (displayedQuestIds.isEmpty()) {
 			graphics.drawCenteredString(
 					this.font,
 					Component.translatable("gui.wanderers_quests.npc.no_contracts").withStyle(ChatFormatting.GRAY),
 					panelLeft + panelWidth / 2,
-					panelTop + panelHeight / 2 - 6,
+					viewportTop + viewportHeight / 2 - 4,
 					0xFFAAAAAA
 			);
 			return;
 		}
 
 		PlayerQuestData playerData = ClientQuestCache.getPlayerData();
-		int cardWidth = this.panelWidth - (displayedQuestIds.size() > VISIBLE_CARDS ? 28 : 16);
 		int cardLeft = this.panelLeft + 8;
+		int cardWidth = getCardWidth();
 		int maxTextWidth = cardWidth - 88;
+		int scrollPx = getScrollPixels();
+		boolean cursorInViewport = isInsideViewport(mouseX, mouseY);
 
-		int endIndex = Math.min(displayedQuestIds.size(), scrollIndex + VISIBLE_CARDS);
-		for (int idx = scrollIndex; idx < endIndex; idx++) {
-			int slotOffset = idx - scrollIndex;
-			int cardY = cardsTop + slotOffset * (CARD_HEIGHT + CARD_GAP);
-			ResourceLocation questId = displayedQuestIds.get(idx);
-			Optional<QuestDefinition> optionalDef = ClientQuestCache.getDefinition(questId);
-			if (optionalDef.isEmpty()) {
-				continue;
-			}
-
-			QuestDefinition def = optionalDef.get();
-			Optional<ActiveQuest> activeOpt = playerData.getActiveQuest(questId);
-			int rarityRgb = 0xFF000000 | def.rarity().getColorHex();
-
-			graphics.fill(cardLeft, cardY, cardLeft + cardWidth, cardY + CARD_HEIGHT, 0xD81B202B);
-			graphics.renderOutline(cardLeft, cardY, cardWidth, CARD_HEIGHT, rarityRgb);
-			graphics.fill(cardLeft + 1, cardY + 1, cardLeft + 4, cardY + CARD_HEIGHT - 1, rarityRgb);
-
-			// Row 1: Title + [Rarity]
-			Component titleLine = Component.translatable(
-					"gui.wanderers_quests.card.title_with_rarity",
-					def.getColoredTitle(),
-					def.rarity().getDisplayName()
-			);
-			drawClippedComponent(graphics, titleLine, cardLeft + 8, cardY + 5, maxTextWidth, 0xFFFFFFFF);
-
-			// Row 2: Objective summary (supports single & multi-objective contracts cleanly)
-			if (!def.objectives().isEmpty()) {
-				Component objText = buildCardObjectiveSummary(def, activeOpt);
-				int objColor = (activeOpt.isPresent() && activeOpt.get().isReadyToTurnIn()) ? 0xFF55FF55 : 0xFFD0D4DC;
-				drawClippedComponent(graphics, objText, cardLeft + 8, cardY + 18, maxTextWidth, objColor);
-			}
-
-			// Row 3: Rewards (+XP, +Rep, Item icons)
-			Component rewardStats = Component.translatable(
-					"gui.wanderers_quests.card.rewards_stats",
-					def.rewards().xp(),
-					def.rewards().reputation()
-			);
-			graphics.drawString(this.font, rewardStats, cardLeft + 8, cardY + 34, 0xFF8CE88C, false);
-
-			int iconX = cardLeft + 12 + this.font.width(rewardStats);
-			int iconY = cardY + 30;
-			for (QuestReward.RewardItem rewardItem : def.rewards().items()) {
-				List<ItemStack> stacks = rewardItem.createItemStacks();
-				if (stacks.isEmpty()) {
+		graphics.enableScissor(viewportLeft, viewportTop, viewportRight, viewportBottom);
+		try {
+			for (int idx = 0; idx < displayedQuestIds.size(); idx++) {
+				int cardY = viewportTop + idx * (CARD_HEIGHT + CARD_GAP) - scrollPx;
+				if (cardY + CARD_HEIGHT <= viewportTop || cardY >= viewportBottom) {
 					continue;
 				}
-				// Display combined count badge on a single icon slot per RewardItem
-				ItemStack preview = stacks.get(0).copy();
-				if (iconX + 16 > cardLeft + cardWidth - 82) {
-					break;
-				}
-				graphics.renderItem(preview, iconX, iconY);
-				String countStr = rewardItem.count() > 1 ? String.valueOf(rewardItem.count()) : null;
-				graphics.renderItemDecorations(this.font, preview, iconX, iconY, countStr);
-				itemSlots.add(new HoveredItemSlot(iconX, iconY, preview));
-				iconX += 18;
-			}
 
-			// Record full description & multi-objective tooltip when hovering over card content area
-			if (mouseX >= cardLeft + 6 && mouseX <= cardLeft + maxTextWidth
-					&& mouseY >= cardY + 2 && mouseY <= cardY + CARD_HEIGHT - 3) {
-				List<Component> tip = new ArrayList<>();
-				tip.add(def.getColoredTitle());
-				tip.add(def.getDescription().withStyle(ChatFormatting.GRAY));
-				for (int o = 0; o < def.objectives().size(); o++) {
-					QuestObjective obj = def.objectives().get(o);
-					if (activeOpt.isPresent()) {
-						int cur = activeOpt.get().getProgress(o);
-						boolean done = cur >= obj.count();
-						tip.add(QuestTextFormatter.formatObjectiveProgress(obj, cur)
-								.withStyle(done ? ChatFormatting.GREEN : ChatFormatting.AQUA));
-					} else {
-						tip.add(QuestTextFormatter.formatObjectiveOffer(obj).withStyle(ChatFormatting.AQUA));
-					}
+				ResourceLocation questId = displayedQuestIds.get(idx);
+				Optional<QuestDefinition> optionalDef = ClientQuestCache.getDefinition(questId);
+				if (optionalDef.isEmpty()) {
+					continue;
 				}
-				this.pendingCardTooltip = tip;
+
+				QuestDefinition def = optionalDef.get();
+				Optional<ActiveQuest> activeOpt = playerData.getActiveQuest(questId);
+				int rarityRgb = 0xFF000000 | def.rarity().getColorHex();
+
+				graphics.fill(cardLeft, cardY, cardLeft + cardWidth, cardY + CARD_HEIGHT, 0xD81B202B);
+				graphics.renderOutline(cardLeft, cardY, cardWidth, CARD_HEIGHT, rarityRgb);
+				graphics.fill(cardLeft + 1, cardY + 1, cardLeft + 4, cardY + CARD_HEIGHT - 1, rarityRgb);
+
+				// Row 1: Title + [Rarity]
+				Component titleLine = Component.translatable(
+						"gui.wanderers_quests.card.title_with_rarity",
+						def.getColoredTitle(),
+						def.rarity().getDisplayName()
+				);
+				drawClippedComponent(graphics, titleLine, cardLeft + 8, cardY + 5, maxTextWidth, 0xFFFFFFFF);
+
+				// Row 2: Objective summary (supports single & multi-objective contracts cleanly)
+				if (!def.objectives().isEmpty()) {
+					Component objText = buildCardObjectiveSummary(def, activeOpt);
+					int objColor = (activeOpt.isPresent() && activeOpt.get().isReadyToTurnIn()) ? 0xFF55FF55 : 0xFFD0D4DC;
+					drawClippedComponent(graphics, objText, cardLeft + 8, cardY + 18, maxTextWidth, objColor);
+				}
+
+				// Row 3: Rewards (+XP, +Rep, Item icons)
+				Component rewardStats = Component.translatable(
+						"gui.wanderers_quests.card.rewards_stats",
+						def.rewards().xp(),
+						def.rewards().reputation()
+				);
+				graphics.drawString(this.font, rewardStats, cardLeft + 8, cardY + 34, 0xFF8CE88C, false);
+
+				int iconX = cardLeft + 12 + this.font.width(rewardStats);
+				int iconY = cardY + 30;
+				for (QuestReward.RewardItem rewardItem : def.rewards().items()) {
+					List<ItemStack> stacks = rewardItem.createItemStacks();
+					if (stacks.isEmpty()) {
+						continue;
+					}
+					ItemStack preview = stacks.get(0).copy();
+					if (iconX + 16 > cardLeft + cardWidth - 82) {
+						break;
+					}
+					graphics.renderItem(preview, iconX, iconY);
+					String countStr = rewardItem.count() > 1 ? String.valueOf(rewardItem.count()) : null;
+					graphics.renderItemDecorations(this.font, preview, iconX, iconY, countStr);
+					if (cursorInViewport) {
+						itemSlots.add(new HoveredItemSlot(iconX, iconY, preview));
+					}
+					iconX += 18;
+				}
+
+				// Record full description & multi-objective tooltip ONLY when cursor is inside the visible viewport
+				if (cursorInViewport
+						&& mouseX >= cardLeft + 6 && mouseX <= cardLeft + maxTextWidth
+						&& mouseY >= cardY + 2 && mouseY <= cardY + CARD_HEIGHT - 3) {
+					List<Component> tip = new ArrayList<>();
+					tip.add(def.getColoredTitle());
+					tip.add(def.getDescription().withStyle(ChatFormatting.GRAY));
+					for (int o = 0; o < def.objectives().size(); o++) {
+						QuestObjective obj = def.objectives().get(o);
+						if (activeOpt.isPresent()) {
+							int cur = activeOpt.get().getProgress(o);
+							boolean done = cur >= obj.count();
+							tip.add(QuestTextFormatter.formatObjectiveProgress(obj, cur)
+									.withStyle(done ? ChatFormatting.GREEN : ChatFormatting.AQUA));
+						} else {
+							tip.add(QuestTextFormatter.formatObjectiveOffer(obj).withStyle(ChatFormatting.AQUA));
+						}
+					}
+					this.pendingCardTooltip = tip;
+				}
 			}
+		} finally {
+			graphics.disableScissor();
 		}
+	}
+
+	private void renderScrollbar(GuiGraphics graphics, int mouseX, int mouseY) {
+		if (this.maxScrollPixels <= 0) {
+			return;
+		}
+
+		// Track background and outline
+		graphics.fill(scrollbarX, viewportTop, scrollbarX + SCROLLBAR_WIDTH, viewportBottom, 0xCC181C26);
+		graphics.renderOutline(scrollbarX, viewportTop, SCROLLBAR_WIDTH, viewportHeight, 0xFF454E61);
+
+		int thumbHeight = getScrollbarThumbHeight();
+		int thumbTop = getScrollbarThumbTop(thumbHeight);
+		boolean hoveredThumb = mouseX >= scrollbarX && mouseX < scrollbarX + SCROLLBAR_WIDTH
+				&& mouseY >= thumbTop && mouseY < thumbTop + thumbHeight;
+
+		int thumbFill = (this.draggingScrollbar || hoveredThumb) ? 0xFFF0B84B : 0xFFC7942E;
+		int thumbBorder = (this.draggingScrollbar || hoveredThumb) ? 0xFFFFDF8E : 0xFFE3B454;
+
+		graphics.fill(scrollbarX + 1, thumbTop, scrollbarX + SCROLLBAR_WIDTH - 1, thumbTop + thumbHeight, thumbFill);
+		graphics.renderOutline(scrollbarX, thumbTop, SCROLLBAR_WIDTH, thumbHeight, thumbBorder);
 	}
 
 	private static Component buildCardObjectiveSummary(QuestDefinition def, Optional<ActiveQuest> activeOpt) {
@@ -473,5 +644,77 @@ public class NpcContractScreen extends Screen {
 	@Override
 	public boolean isPauseScreen() {
 		return false;
+	}
+
+	private final class ViewportClippedButton extends Button {
+		private final int baseOffsetY;
+		@Nullable
+		private final Component disabledReasonTooltip;
+
+		private ViewportClippedButton(
+				int x,
+				int y,
+				int width,
+				int height,
+				int baseOffsetY,
+				Component message,
+				OnPress onPress,
+				@Nullable Component disabledReasonTooltip
+		) {
+			super(x, y, width, height, message, onPress, DEFAULT_NARRATION);
+			this.baseOffsetY = baseOffsetY;
+			this.disabledReasonTooltip = disabledReasonTooltip;
+		}
+
+		private void updateScrollPosition(int viewTop, int viewBottom, int scrollPx) {
+			int newY = viewTop + this.baseOffsetY - scrollPx;
+			this.setY(newY);
+			this.visible = (newY + this.getHeight() > viewTop) && (newY < viewBottom);
+		}
+
+		@Nullable
+		private Component getDisabledTooltipIfHovered(int mouseX, int mouseY) {
+			if (!this.visible || this.disabledReasonTooltip == null || !isInsideViewport(mouseX, mouseY)) {
+				return null;
+			}
+			if (mouseX >= this.getX() && mouseX < this.getX() + this.getWidth()
+					&& mouseY >= this.getY() && mouseY < this.getY() + this.getHeight()) {
+				return this.disabledReasonTooltip;
+			}
+			return null;
+		}
+
+		@Override
+		protected void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+			if (!this.visible) {
+				return;
+			}
+			boolean inView = isInsideViewport(mouseX, mouseY);
+			if (!inView) {
+				this.isHovered = false;
+			}
+			int effectiveMouseX = inView ? mouseX : Integer.MIN_VALUE;
+			int effectiveMouseY = inView ? mouseY : Integer.MIN_VALUE;
+
+			graphics.enableScissor(viewportLeft, viewportTop, viewportRight, viewportBottom);
+			try {
+				super.renderWidget(graphics, effectiveMouseX, effectiveMouseY, partialTick);
+			} finally {
+				graphics.disableScissor();
+			}
+		}
+
+		@Override
+		public boolean isMouseOver(double mouseX, double mouseY) {
+			return this.visible && isInsideViewport(mouseX, mouseY) && super.isMouseOver(mouseX, mouseY);
+		}
+
+		@Override
+		public boolean mouseClicked(double mouseX, double mouseY, int button) {
+			if (!this.visible || !isInsideViewport(mouseX, mouseY)) {
+				return false;
+			}
+			return super.mouseClicked(mouseX, mouseY, button);
+		}
 	}
 }

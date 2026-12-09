@@ -101,7 +101,6 @@ public final class ClientQuestCache {
 		}
 		for (QuestDefinition def : definitions.values()) {
 			if (def.minRank() <= playerData.getRank()
-					&& def.matchesNpcArchetype(npcArchetype)
 					&& !playerData.hasActiveQuest(def.id())
 					&& !playerData.isOnCooldown(def.id(), clientGameTime)) {
 				return true;

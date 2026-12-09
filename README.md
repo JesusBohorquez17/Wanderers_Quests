@@ -6,8 +6,8 @@
 
 - **Contratistas del Gremio (`wanderers_quests:guild_npc`):** NPCs persistentes con 4 arquetipos (`explorer`, `hunter`, `cartographer`, `merchant`), deambulación acotada a 8 bloques de su puesto (`homePos`), invulnerabilidad configurable e indicadores flotantes sobre su cabeza (`!` amarillo para contratos disponibles y `?` dorado para entregas listas).
 - **Generación de mundo (`wanderers_quests:explorer_camp`):** Campamentos de exploradores generados de forma natural en llanuras, bosques y taigas del Overworld con tienda de campaña, fogata, suministros y un Explorador del Gremio.
-- **Misiones Data-Driven en JSON:** Catálogo incluido de **50 misiones** (10 por cada nivel de rareza, incluyendo contratos multi-objetivo de 2 y 3 objetivos) ampliable o personalizable mediante datapacks sin tocar código Java, con rotación automática de 3 ofertas por NPC cada día de Minecraft.
-- **Progresión de Aventurero persistente:** 5 rangos (Novato a Maestro) que desbloquean contratos de mayor rareza y amplían el límite de misiones activas; los datos del jugador persisten entre sesiones y tras morir (`copyOnDeath()`).
+- **Misiones Data-Driven en JSON:** Catálogo incluido de **50 misiones** (10 por cada nivel de rareza, incluyendo contratos multi-objetivo de 2 y 3 objetivos) ampliable o personalizable mediante datapacks sin tocar código Java, con rotación automática de **5 a 8 ofertas por NPC** (según tu rango de aventurero) cada día de Minecraft.
+- **Progresión de Aventurero persistente:** 5 rangos (Novato a Maestro) que desbloquean contratos de mayor rareza, amplían el límite de misiones activas (`3` a `5`) y aumentan las ofertas simultáneas de cada NPC (`5` a `8`); los datos del jugador persisten entre sesiones y tras morir (`copyOnDeath()`).
 - **Multijugador cooperativo:** Progreso individual por `UUID` de jugador y crédito compartido en contratos de jefes (`KILL_BOSS`) para todos los participantes cercanos o que hayan infligido daño reciente.
 - **Diario de Encargos, GUI y HUD en tiempo real:** Ítem `wanderers_quests:quest_journal` (entregado en tu primer diálogo o crafteable), tecla rápida configurable (`J`), interfaz de contratos del NPC, Diario con 3 pestañas (*Activas*, *Historial* y *Rango*), widget HUD para la misión fijada y traducciones completas en Español (`es_es`) e Inglés (`en_us`).
 
@@ -36,7 +36,7 @@ El mod declara `"environment": "*"` en `fabric.mod.json`, por lo que **debe inst
 > [!WARNING]
 > **Errores frecuentes al iniciar el juego o servidor:**
 > - **Falta Fabric API:** Olvidar colocar el `.jar` de `fabric-api` dentro de la carpeta `mods/` impedirá que Fabric Loader inicie el mod.
-> - **Subversión incorrecta de Fabric API o del mod:** Cada subversión de Minecraft requiere su archivo exacto (por ejemplo, **no** uses `wanderers_quests-1.0.1+1.21.4.jar` ni `fabric-api-...+1.21.4.jar` sobre Minecraft `1.21.1`).
+> - **Subversión incorrecta de Fabric API o del mod:** Cada subversión de Minecraft requiere su archivo exacto (por ejemplo, **no** uses `wanderers_quests-1.1.0+1.21.4.jar` ni `fabric-api-...+1.21.4.jar` sobre Minecraft `1.21.1`).
 > - **Versión antigua de Java:** Ejecutar el servidor dedicado o lanzador con Java 17 provocará un error de versión de bytecode; asegúrate de usar **Java 21**.
 > - **Instalación en un solo lado en multijugador:** Como el mod registra entidades (`wanderers_quests:guild_npc`), ítems (`wanderers_quests:quest_journal`) y canales de red `CustomPayload`, debe estar presente tanto en el servidor como en todos los clientes que se conecten.
 
@@ -44,13 +44,13 @@ El mod declara `"environment": "*"` en `fabric.mod.json`, por lo que **debe inst
 
 1. Instala **Fabric Loader** (`>= 0.16.9`) para tu versión exacta de Minecraft (`1.21.1`, `1.21.4` o `1.21.5`).
 2. Descarga la versión correspondiente de **Fabric API** y colócala en la carpeta `mods` de tu instalación de Minecraft (`.minecraft/mods`).
-3. Copia el archivo `wanderers_quests-1.0.1+<versión_mc>.jar` (sin el sufijo `-sources`) dentro de la misma carpeta `mods`.
+3. Copia el archivo `wanderers_quests-1.1.0+<versión_mc>.jar` (sin el sufijo `-sources`) dentro de la misma carpeta `mods`.
 4. Inicia Minecraft con el perfil de Fabric.
 
 ### Instalación en Servidor Multijugador
 
 1. Instala **Fabric Server** (`>= 0.16.9`) con **Java 21** para la versión elegida (`1.21.1`, `1.21.4` o `1.21.5`).
-2. Coloca en la carpeta `mods/` del servidor tanto **Fabric API** como `wanderers_quests-1.0.1+<versión_mc>.jar`.
+2. Coloca en la carpeta `mods/` del servidor tanto **Fabric API** como `wanderers_quests-1.1.0+<versión_mc>.jar`.
 3. Asegúrate de que todos los jugadores instalen esa misma versión de Fabric Loader, Fabric API y Wanderer's Quests en sus clientes antes de conectarse.
 
 ---
@@ -62,7 +62,7 @@ El mod declara `"environment": "*"` en `fabric.mod.json`, por lo que **debe inst
 2. **Habla con el Contratista y recibe tu Diario:**
    Haz clic derecho sobre el NPC. Si es tu primera interacción (sin reputación, sin misiones previas y sin un diario en el inventario), te entregará automáticamente un **Diario de Encargos** (`wanderers_quests:quest_journal`) y se abrirá la pantalla de contratos.
 3. **Acepta un encargo y síguelo en el HUD:**
-   Cada NPC ofrece hasta **3 misiones** acordes a tu rango actual, las cuales rotan cada día del juego (`24000` ticks). Pulsa **Aceptar** en la tarjeta deseada. Si no tenías ninguna misión fijada, se fijará automáticamente en el panel superior derecho de tu pantalla (**HUD**), mostrando el progreso de cada objetivo en tiempo real (el HUD se oculta solo si abres `F3`, si no hay misión fijada o si desactivas `hudEnabled`).
+   Cada NPC ofrece entre **5 y 8 misiones** simultáneas según tu rango actual (con lista desplazable mediante rueda del ratón o barra de scroll), las cuales rotan cada día del juego (`24000` ticks). Pulsa **Aceptar** en la tarjeta deseada. Si no tenías ninguna misión fijada, se fijará automáticamente en el panel superior derecho de tu pantalla (**HUD**), mostrando el progreso de cada objetivo en tiempo real (el HUD se oculta solo si abres `F3`, si no hay misión fijada o si desactivas `hudEnabled`).
 4. **Completa los objetivos y entrega la misión:**
    Al completar todos los requisitos, recibirás una notificación en pantalla/chat con sonido y el marcador sobre el NPC cambiará a **`?`** dorado. Regresa con el contratista, haz clic derecho y pulsa **Entregar** (en encargos de recolección `COLLECT_ITEM`, los objetos solicitados se consumen del inventario al entregar). Recibirás experiencia, objetos y puntos de reputación para subir de rango.
 5. **Usa el Diario de Encargos:**
@@ -71,7 +71,7 @@ El mod declara `"environment": "*"` en `fabric.mod.json`, por lo que **debe inst
    - **Pestañas del Diario:**
      - **Activas:** Consulta el avance, usa **Fijar en HUD** / **Quitar HUD** o **Abandonar** una misión (aplicando un tiempo de espera antes de volver a aceptarla).
      - **Historial:** Revisa todos los contratos que has completado y cuántas veces.
-     - **Rango:** Consulta tu título actual, barra de reputación hacia el siguiente ascenso, límite de misiones activas, probabilidades de rareza desbloqueadas y el escalafón completo.
+     - **Rango:** Consulta tu título actual, barra de reputación hacia el siguiente ascenso, límite de misiones activas, cupo de ofertas por NPC desbloqueadas, probabilidades de rareza y el escalafón completo.
 
 ---
 
@@ -89,13 +89,13 @@ El mod declara `"environment": "*"` en `fabric.mod.json`, por lo que **debe inst
 
 ### Rangos de Aventurero (`AdventurerRank`)
 
-| Rango | Título | Reputación requerida | Máx. misiones activas | Probabilidad de rareza en ofertas del NPC |
-| :---: | :--- | :---: | :---: | :--- |
-| **1** | Novato (`novice`) | `0` | 3 | Común 100 % |
-| **2** | Bronce (`bronze`) | `100` | 3 | Común 60 %, Poco Común 40 % |
-| **3** | Plata (`silver`) | `350` | 4 | Común 30 %, Poco Común 40 %, Rara 30 % |
-| **4** | Oro (`gold`) | `900` | 4 | Común 10 %, Poco Común 25 %, Rara 35 %, Épica 30 % |
-| **5** | Maestro (`master`) | `2000` | 5 | Poco Común 15 %, Rara 30 %, Épica 35 %, Legendaria 20 % |
+| Rango | Título | Reputación requerida | Máx. misiones activas | Ofertas por NPC | Probabilidad de rareza en ofertas del NPC |
+| :---: | :--- | :---: | :---: | :---: | :--- |
+| **1** | Novato (`novice`) | `0` | 3 | 5 | Común 100 % |
+| **2** | Bronce (`bronze`) | `100` | 3 | 6 | Común 60 %, Poco Común 40 % |
+| **3** | Plata (`silver`) | `350` | 4 | 7 | Común 30 %, Poco Común 40 %, Rara 30 % |
+| **4** | Oro (`gold`) | `900` | 4 | 7 | Común 10 %, Poco Común 25 %, Rara 35 %, Épica 30 % |
+| **5** | Maestro (`master`) | `2000` | 5 | 8 | Poco Común 15 %, Rara 30 %, Épica 35 %, Legendaria 20 % |
 
 ### Tipos de objetivos (`ObjectiveType`) y arquetipos
 
@@ -134,7 +134,7 @@ Se genera automáticamente al iniciar el mod por primera vez y puede recargarse 
 | Opción | Tipo | Valor por defecto | Validación / Rango | Descripción |
 | :--- | :---: | :---: | :---: | :--- |
 | `npcInvulnerable` | `boolean` | `true` | `true` / `false` | Hace invulnerables a los NPCs del Gremio salvo ante `/kill` o daño que ignore invulnerabilidad (`GENERIC_KILL` / `BYPASSES_INVULNERABILITY`). |
-| `questRotationTicks` | `int` | `24000` | `>= 1` | Intervalo en ticks para rotar las 3 ofertas de cada NPC (`24000` = 1 día de Minecraft / 20 min). |
+| `questRotationTicks` | `int` | `24000` | `>= 1` | Intervalo en ticks para rotar las ofertas de cada NPC (`24000` = 1 día de Minecraft / 20 min). |
 | `abandonCooldownTicks` | `int` | `6000` | `>= 0` | Penalización en ticks antes de poder volver a aceptar una misión abandonada (`6000` = 5 min). |
 | `reputationMultiplier` | `double` | `1.0` | `>= 0.0` | Multiplicador global aplicado a la reputación otorgada al completar misiones. |
 | `rewardXpMultiplier` | `double` | `1.0` | `>= 0.0` | Multiplicador global aplicado a los puntos de experiencia otorgados al completar misiones. |
@@ -235,9 +235,9 @@ El proyecto utiliza **Gradle 9.8.2**, **Fabric Loom `1.17.21`**, **Official Moja
 
 Al ejecutar `chiseledBuild` (o `build` en cualquier subversión), la tarea `buildAndCollect` copia automáticamente todos los artefactos finales remapeados a la carpeta raíz **`build/libs/`**:
 
-- `build/libs/wanderers_quests-1.0.1+1.21.1.jar` *(y `-sources.jar`)*
-- `build/libs/wanderers_quests-1.0.1+1.21.4.jar` *(y `-sources.jar`)*
-- `build/libs/wanderers_quests-1.0.1+1.21.5.jar` *(y `-sources.jar`)*
+- `build/libs/wanderers_quests-1.1.0+1.21.1.jar` *(y `-sources.jar`)*
+- `build/libs/wanderers_quests-1.1.0+1.21.4.jar` *(y `-sources.jar`)*
+- `build/libs/wanderers_quests-1.1.0+1.21.5.jar` *(y `-sources.jar`)*
 
 *(También se conservan individualmente en `versions/<versión>/build/libs/`.)*
 

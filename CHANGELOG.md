@@ -2,6 +2,16 @@
 
 Todos los cambios notables de este proyecto se documentan en este archivo.
 
+## [1.1.0] — 2026-12-09
+
+### Añadido
+- **Ofertas de contratos escalables por Rango de Aventurero (`5` a `8` ofertas por NPC):** `AdventurerRank` incorpora `maxOfferedQuests` (`getMaxOfferedQuests()`), pasando de 3 ofertas fijas a **5** en Rango 1 (*Novato*), **6** en Rango 2 (*Bronce*), **7** en Rango 3 (*Plata*), **7** en Rango 4 (*Oro*) y **8** en Rango 5 (*Maestro*).
+- **Relleno inteligente en 3 niveles de prioridad (`QuestService.generateOffers`):** cuando el pool estricto del arquetipo del NPC tiene menos misiones elegibles que el cupo del rango (por ejemplo, un Cartógrafo en Rango 1), el servidor prioriza primero las misiones del arquetipo del NPC, luego las misiones restantes de arquetipo `"any"` y finalmente otras misiones elegibles del rango del jugador, evitando duplicados, misiones activas o en cooldown sin riesgo de bucles infinitos.
+- **Lista de contratos desplazable con recorte en `NpcContractScreen`:** viewport con `enableScissor` / `disableScissor`, desplazamiento suave con rueda del ratón (`mouseScrolled`), barra de scroll visual clicable y arrastrable, indicador traducido de contratos mostrados en el subtítulo, encabezado y botón `Cerrar` fijos, y botones/tooltips limitados estrictamente al área visible conservando intacta la corrección del desenfoque (`menu blur`) en Minecraft `1.21.1`, `1.21.4` y `1.21.5`.
+- **Visibilidad del cupo de ofertas en `QuestJournalScreen`:** la pestaña **Rango** muestra ahora cuántas ofertas por NPC desbloquea el rango actual y cada peldaño del Escalafón del Gremio (con tooltip detallado al pasar el cursor), manteniendo 100 % de paridad entre `es_es.json` y `en_us.json` (241 claves).
+
+---
+
 ## [1.0.1] — 2026-12-09
 
 ### Añadido

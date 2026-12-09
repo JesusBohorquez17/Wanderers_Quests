@@ -39,8 +39,6 @@ import java.util.UUID;
 import java.util.function.Consumer;
 
 public final class QuestService {
-	public static final int OFFERS_PER_NPC = 3;
-
 	private static Consumer<ServerPlayer> syncCallback = player -> {
 	};
 
@@ -350,15 +348,14 @@ public final class QuestService {
 		long gameTime = player.serverLevel().getGameTime();
 		PlayerQuestData data = QuestAttachments.get(player);
 		AdventurerRank playerRank = data.getAdventurerRank();
+		int maxOffers = Math.max(1, playerRank.getMaxOfferedQuests());
 
-		List<QuestDefinition> candidates = new ArrayList<>();
-		Map<QuestRarity, List<QuestDefinition>> byRarity = new EnumMap<>(QuestRarity.class);
+		List<QuestDefinition> primaryTier = new ArrayList<>();
+		List<QuestDefinition> anyArchetypeTier = new ArrayList<>();
+		List<QuestDefinition> otherEligibleTier = new ArrayList<>();
 
 		for (QuestDefinition def : QuestManager.getInstance().getAllQuests()) {
 			if (def.minRank() > data.getRank()) {
-				continue;
-			}
-			if (!def.matchesNpcArchetype(npcArchetype)) {
 				continue;
 			}
 			if (data.hasActiveQuest(def.id())) {
@@ -367,11 +364,17 @@ public final class QuestService {
 			if (data.isOnCooldown(def.id(), gameTime)) {
 				continue;
 			}
-			candidates.add(def);
-			byRarity.computeIfAbsent(def.rarity(), r -> new ArrayList<>()).add(def);
+
+			if (def.matchesNpcArchetype(npcArchetype)) {
+				primaryTier.add(def);
+			} else if ("any".equals(def.archetype())) {
+				anyArchetypeTier.add(def);
+			} else {
+				otherEligibleTier.add(def);
+			}
 		}
 
-		if (candidates.isEmpty()) {
+		if (primaryTier.isEmpty() && anyArchetypeTier.isEmpty() && otherEligibleTier.isEmpty()) {
 			return List.of();
 		}
 
@@ -380,28 +383,55 @@ public final class QuestService {
 		long seed = computeOfferSeed(npcUuid, player.getUUID(), rotationWindow);
 		RandomSource random = RandomSource.create(seed);
 
-		List<ResourceLocation> selected = new ArrayList<>(OFFERS_PER_NPC);
-		int targetCount = Math.min(OFFERS_PER_NPC, candidates.size());
+		List<ResourceLocation> selected = new ArrayList<>(maxOffers);
+		pickWeightedFromTier(primaryTier, playerRank, random, maxOffers, selected);
+		if (selected.size() < maxOffers) {
+			pickWeightedFromTier(anyArchetypeTier, playerRank, random, maxOffers, selected);
+		}
+		if (selected.size() < maxOffers) {
+			pickWeightedFromTier(otherEligibleTier, playerRank, random, maxOffers, selected);
+		}
 
-		for (int slot = 0; slot < targetCount; slot++) {
+		return List.copyOf(selected);
+	}
+
+	private static void pickWeightedFromTier(
+			List<QuestDefinition> tierCandidates,
+			AdventurerRank playerRank,
+			RandomSource random,
+			int maxOffers,
+			List<ResourceLocation> selected
+	) {
+		if (tierCandidates.isEmpty() || selected.size() >= maxOffers) {
+			return;
+		}
+
+		List<QuestDefinition> remaining = new ArrayList<>(tierCandidates);
+		Map<QuestRarity, List<QuestDefinition>> byRarity = new EnumMap<>(QuestRarity.class);
+		for (QuestDefinition def : remaining) {
+			byRarity.computeIfAbsent(def.rarity(), r -> new ArrayList<>()).add(def);
+		}
+
+		while (selected.size() < maxOffers && !remaining.isEmpty()) {
 			QuestRarity rolledRarity = playerRank.rollRarity(random);
 			List<QuestDefinition> pool = byRarity.get(rolledRarity);
 
 			QuestDefinition chosen;
 			if (pool != null && !pool.isEmpty()) {
 				chosen = pool.remove(random.nextInt(pool.size()));
-				candidates.remove(chosen);
+				remaining.remove(chosen);
 			} else {
-				chosen = candidates.remove(random.nextInt(candidates.size()));
+				chosen = remaining.remove(random.nextInt(remaining.size()));
 				List<QuestDefinition> chosenBucket = byRarity.get(chosen.rarity());
 				if (chosenBucket != null) {
 					chosenBucket.remove(chosen);
 				}
 			}
-			selected.add(chosen.id());
-		}
 
-		return List.copyOf(selected);
+			if (!selected.contains(chosen.id())) {
+				selected.add(chosen.id());
+			}
+		}
 	}
 
 	private static long computeOfferSeed(UUID npcUuid, UUID playerUuid, long rotationWindow) {

@@ -11,25 +11,25 @@ import java.util.Map;
 import java.util.Optional;
 
 public enum AdventurerRank {
-	NOVICE(1, "novice", 0, 3, Map.of(
+	NOVICE(1, "novice", 0, 3, 5, Map.of(
 			QuestRarity.COMMON, 100
 	)),
-	BRONZE(2, "bronze", 100, 3, Map.of(
+	BRONZE(2, "bronze", 100, 3, 6, Map.of(
 			QuestRarity.COMMON, 60,
 			QuestRarity.UNCOMMON, 40
 	)),
-	SILVER(3, "silver", 350, 4, Map.of(
+	SILVER(3, "silver", 350, 4, 7, Map.of(
 			QuestRarity.COMMON, 30,
 			QuestRarity.UNCOMMON, 40,
 			QuestRarity.RARE, 30
 	)),
-	GOLD(4, "gold", 900, 4, Map.of(
+	GOLD(4, "gold", 900, 4, 7, Map.of(
 			QuestRarity.COMMON, 10,
 			QuestRarity.UNCOMMON, 25,
 			QuestRarity.RARE, 35,
 			QuestRarity.EPIC, 30
 	)),
-	MASTER(5, "master", 2000, 5, Map.of(
+	MASTER(5, "master", 2000, 5, 8, Map.of(
 			QuestRarity.UNCOMMON, 15,
 			QuestRarity.RARE, 30,
 			QuestRarity.EPIC, 35,
@@ -40,14 +40,23 @@ public enum AdventurerRank {
 	private final String id;
 	private final int minReputation;
 	private final int maxActiveQuests;
+	private final int maxOfferedQuests;
 	private final Map<QuestRarity, Integer> rarityWeights;
 	private final int totalWeight;
 
-	AdventurerRank(int level, String id, int minReputation, int maxActiveQuests, Map<QuestRarity, Integer> weights) {
+	AdventurerRank(
+			int level,
+			String id,
+			int minReputation,
+			int maxActiveQuests,
+			int maxOfferedQuests,
+			Map<QuestRarity, Integer> weights
+	) {
 		this.level = level;
 		this.id = id;
 		this.minReputation = minReputation;
 		this.maxActiveQuests = maxActiveQuests;
+		this.maxOfferedQuests = maxOfferedQuests;
 		EnumMap<QuestRarity, Integer> ordered = new EnumMap<>(QuestRarity.class);
 		int sum = 0;
 		for (QuestRarity rarity : QuestRarity.values()) {
@@ -75,6 +84,10 @@ public enum AdventurerRank {
 
 	public int getMaxActiveQuests() {
 		return maxActiveQuests;
+	}
+
+	public int getMaxOfferedQuests() {
+		return maxOfferedQuests;
 	}
 
 	public Map<QuestRarity, Integer> getRarityWeights() {

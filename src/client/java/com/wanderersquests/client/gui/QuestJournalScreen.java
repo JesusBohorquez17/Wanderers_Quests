@@ -260,7 +260,7 @@ public class QuestJournalScreen extends Screen {
 		switch (currentTab) {
 			case ACTIVE -> renderActiveTab(graphics, data, mouseX, mouseY);
 			case HISTORY -> renderHistoryTab(graphics, data);
-			case RANK -> renderRankTab(graphics, data);
+			case RANK -> renderRankTab(graphics, data, mouseX, mouseY);
 		}
 	}
 
@@ -457,7 +457,7 @@ public class QuestJournalScreen extends Screen {
 		}
 	}
 
-	private void renderRankTab(GuiGraphics graphics, PlayerQuestData data) {
+	private void renderRankTab(GuiGraphics graphics, PlayerQuestData data, int mouseX, int mouseY) {
 		AdventurerRank rank = data.getAdventurerRank();
 		int boxLeft = panelLeft + 10;
 		int boxWidth = panelWidth - 20;
@@ -472,14 +472,16 @@ public class QuestJournalScreen extends Screen {
 				rank.getLevel(),
 				rank.getDisplayName().withStyle(ChatFormatting.GOLD)
 		);
-		graphics.drawString(this.font, rankTitle, boxLeft + 8, summaryTop + 7, 0xFFFFFFFF, false);
-
-		Component maxActiveText = Component.translatable(
-				"gui.wanderers_quests.journal.rank.max_active",
-				rank.getMaxActiveQuests()
+		Component limitsSummary = Component.translatable(
+				"gui.wanderers_quests.journal.rank.limits_summary",
+				rank.getMaxActiveQuests(),
+				rank.getMaxOfferedQuests()
 		);
-		graphics.drawString(this.font, maxActiveText,
-				boxLeft + boxWidth - this.font.width(maxActiveText) - 8, summaryTop + 7, 0xFF55FFFF, false);
+		int limitsWidth = Math.min(boxWidth / 2 + 24, this.font.width(limitsSummary));
+		int limitsX = boxLeft + boxWidth - limitsWidth - 8;
+
+		drawClipped(graphics, rankTitle, boxLeft + 8, summaryTop + 7, Math.max(60, limitsX - (boxLeft + 8) - 6), 0xFFFFFFFF);
+		drawClipped(graphics, limitsSummary, limitsX, summaryTop + 7, limitsWidth, 0xFF55FFFF);
 
 		int barX = boxLeft + 8;
 		int barY = summaryTop + 22;
@@ -513,27 +515,27 @@ public class QuestJournalScreen extends Screen {
 			graphics.fill(barX + 1, barY + 1, barX + 1 + fillW, barY + barH - 1, 0xFFD49B2A);
 		}
 
-		graphics.drawString(this.font, repDetail, boxLeft + 8, summaryTop + 40, 0xFFD8DCE6, false);
+		drawClipped(graphics, repDetail, boxLeft + 8, summaryTop + 40, boxWidth - 16, 0xFFD8DCE6);
 
-		// Bottom columns: Left = Current Rank Rarity Weights | Right = Guild Rank Ladder
+		// Bottom columns: Left = Current Rank Rarity Weights + Offer Quota | Right = Guild Rank Ladder
 		int colsTop = summaryTop + 62;
 		int colGap = 8;
 		int colW = (boxWidth - colGap) / 2;
 		int colH = 92;
 
-		// Left column: Probabilities
+		// Left column: Probabilities & Current NPC Offer Quota
 		graphics.fill(boxLeft, colsTop, boxLeft + colW, colsTop + colH, 0xD81B202B);
 		graphics.renderOutline(boxLeft, colsTop, colW, colH, 0xFF4C566A);
-		graphics.drawString(
-				this.font,
+		drawClipped(
+				graphics,
 				Component.translatable("gui.wanderers_quests.journal.rank.probabilities_header").withStyle(ChatFormatting.YELLOW),
 				boxLeft + 6,
-				colsTop + 6,
-				0xFFFFFF55,
-				false
+				colsTop + 5,
+				colW - 12,
+				0xFFFFFF55
 		);
 
-		int probY = colsTop + 20;
+		int probY = colsTop + 18;
 		for (Map.Entry<QuestRarity, Integer> weightEntry : rank.getRarityWeights().entrySet()) {
 			QuestRarity rarity = weightEntry.getKey();
 			Component line = Component.translatable(
@@ -541,35 +543,67 @@ public class QuestJournalScreen extends Screen {
 					rarity.getDisplayName(),
 					weightEntry.getValue()
 			);
-			graphics.drawString(this.font, line, boxLeft + 8, probY, 0xFFE5E9F0, false);
+			drawClipped(graphics, line, boxLeft + 8, probY, colW - 14, 0xFFE5E9F0);
 			probY += 13;
 		}
 
-		// Right column: Rank Ladder
+		graphics.fill(boxLeft + 6, colsTop + 72, boxLeft + colW - 6, colsTop + 73, 0x554C566A);
+		Component quotaLine = Component.translatable(
+				"gui.wanderers_quests.journal.rank.npc_offers_unlocked",
+				rank.getMaxOfferedQuests()
+		);
+		drawClipped(graphics, quotaLine, boxLeft + 6, colsTop + 77, colW - 12, 0xFF55FFFF);
+
+		// Right column: Rank Ladder (with unlocked NPC offer count per rank + detailed hover tooltip)
 		int rightLeft = boxLeft + colW + colGap;
 		graphics.fill(rightLeft, colsTop, rightLeft + colW, colsTop + colH, 0xD81B202B);
 		graphics.renderOutline(rightLeft, colsTop, colW, colH, 0xFF4C566A);
-		graphics.drawString(
-				this.font,
+		drawClipped(
+				graphics,
 				Component.translatable("gui.wanderers_quests.journal.rank.ladder_header").withStyle(ChatFormatting.YELLOW),
 				rightLeft + 6,
-				colsTop + 6,
-				0xFFFFFF55,
-				false
+				colsTop + 5,
+				colW - 12,
+				0xFFFFFF55
 		);
 
-		int ladderY = colsTop + 20;
+		int ladderY = colsTop + 19;
 		for (AdventurerRank r : AdventurerRank.values()) {
 			boolean isCurrent = r.getLevel() == rank.getLevel();
 			Component line = Component.translatable(
 					"gui.wanderers_quests.journal.rank.ladder_entry",
 					r.getLevel(),
 					r.getDisplayName(),
-					r.getMinReputation()
+					r.getMinReputation(),
+					r.getMaxOfferedQuests()
 			);
 			int color = isCurrent ? 0xFFFFAA00 : (r.getLevel() < rank.getLevel() ? 0xFF8CE88C : 0xFF8890A0);
-			graphics.drawString(this.font, line, rightLeft + 8, ladderY, color, isCurrent);
-			ladderY += 13;
+			drawClipped(graphics, line, rightLeft + 6, ladderY, colW - 12, color);
+
+			if (mouseX >= rightLeft + 4 && mouseX < rightLeft + colW - 4
+					&& mouseY >= ladderY - 1 && mouseY < ladderY + 11) {
+				List<Component> tip = new ArrayList<>();
+				tip.add(Component.translatable(
+						"gui.wanderers_quests.journal.rank.current",
+						r.getLevel(),
+						r.getDisplayName()
+				).withStyle(ChatFormatting.GOLD));
+				tip.add(Component.translatable(
+						"gui.wanderers_quests.journal.rank.tooltip_reputation",
+						r.getMinReputation()
+				).withStyle(ChatFormatting.GRAY));
+				tip.add(Component.translatable(
+						"gui.wanderers_quests.journal.rank.max_active",
+						r.getMaxActiveQuests()
+				).withStyle(ChatFormatting.AQUA));
+				tip.add(Component.translatable(
+						"gui.wanderers_quests.journal.rank.tooltip_npc_offers",
+						r.getMaxOfferedQuests()
+				).withStyle(ChatFormatting.GREEN));
+				this.pendingCardTooltip = tip;
+			}
+
+			ladderY += 14;
 		}
 	}
 
