@@ -1,0 +1,29 @@
+{
+	"id": "wanderers_quests:common_coal_delivery",
+	"rarity": "COMMON",
+	"min_rank": 1,
+	"archetype": "merchant",
+	"title_key": "quest.wanderers_quests.common_coal_delivery.title",
+	"description_key": "quest.wanderers_quests.common_coal_delivery.description",
+	"objectives": [
+		{
+			"type": "COLLECT_ITEM",
+			"target": "minecraft:coal",
+			"count": 24
+		}
+	],
+	"rewards": {
+		"xp": 50,
+		"reputation": 10,
+		"items": [
+			{
+				"id": "minecraft:emerald",
+				"count": 2
+			},
+			{
+				"id": "minecraft:bread",
+				"count": 6
+			}
+		]
+	}
+}

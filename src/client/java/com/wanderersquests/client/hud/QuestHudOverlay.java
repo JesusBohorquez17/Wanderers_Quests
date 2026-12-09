@@ -20,7 +20,9 @@ import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.locale.Language;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.FormattedText;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -144,8 +146,10 @@ public final class QuestHudOverlay {
 		if (font.width(text) <= maxWidth) {
 			graphics.drawString(font, text, x, y, color, true);
 		} else {
-			String clipped = font.plainSubstrByWidth(text.getString(), Math.max(10, maxWidth - 8)) + "...";
-			graphics.drawString(font, clipped, x, y, color, true);
+			Component ellipsis = Component.literal("...");
+			int available = Math.max(10, maxWidth - font.width(ellipsis));
+			FormattedText clipped = FormattedText.composite(font.substrByWidth(text, available), ellipsis);
+			graphics.drawString(font, Language.getInstance().getVisualOrder(clipped), x, y, color, true);
 		}
 	}
 }

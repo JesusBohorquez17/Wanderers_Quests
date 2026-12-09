@@ -1,0 +1,38 @@
+{
+	"id": "wanderers_quests:epic_ocean_monument_assault",
+	"rarity": "EPIC",
+	"min_rank": 4,
+	"archetype": "explorer",
+	"title_key": "quest.wanderers_quests.epic_ocean_monument_assault.title",
+	"description_key": "quest.wanderers_quests.epic_ocean_monument_assault.description",
+	"objectives": [
+		{
+			"type": "VISIT_STRUCTURE",
+			"target": "minecraft:monument",
+			"count": 1
+		},
+		{
+			"type": "KILL_ENTITY",
+			"target": "minecraft:guardian",
+			"count": 15
+		}
+	],
+	"rewards": {
+		"xp": 500,
+		"reputation": 150,
+		"items": [
+			{
+				"id": "minecraft:emerald",
+				"count": 26
+			},
+			{
+				"id": "minecraft:sponge",
+				"count": 4
+			},
+			{
+				"id": "minecraft:heart_of_the_sea",
+				"count": 1
+			}
+		]
+	}
+}

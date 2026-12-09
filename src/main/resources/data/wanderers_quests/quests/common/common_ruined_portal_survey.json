@@ -1,0 +1,29 @@
+{
+	"id": "wanderers_quests:common_ruined_portal_survey",
+	"rarity": "COMMON",
+	"min_rank": 1,
+	"archetype": "explorer",
+	"title_key": "quest.wanderers_quests.common_ruined_portal_survey.title",
+	"description_key": "quest.wanderers_quests.common_ruined_portal_survey.description",
+	"objectives": [
+		{
+			"type": "VISIT_STRUCTURE",
+			"target": "minecraft:ruined_portal",
+			"count": 1
+		}
+	],
+	"rewards": {
+		"xp": 50,
+		"reputation": 10,
+		"items": [
+			{
+				"id": "minecraft:emerald",
+				"count": 3
+			},
+			{
+				"id": "minecraft:gold_ingot",
+				"count": 2
+			}
+		]
+	}
+}

@@ -1,0 +1,33 @@
+{
+	"id": "wanderers_quests:common_spider_clearing",
+	"rarity": "COMMON",
+	"min_rank": 1,
+	"archetype": "hunter",
+	"title_key": "quest.wanderers_quests.common_spider_clearing.title",
+	"description_key": "quest.wanderers_quests.common_spider_clearing.description",
+	"objectives": [
+		{
+			"type": "KILL_ENTITY",
+			"target": "minecraft:spider",
+			"count": 8
+		}
+	],
+	"rewards": {
+		"xp": 50,
+		"reputation": 10,
+		"items": [
+			{
+				"id": "minecraft:emerald",
+				"count": 2
+			},
+			{
+				"id": "minecraft:arrow",
+				"count": 6
+			},
+			{
+				"id": "minecraft:cooked_porkchop",
+				"count": 2
+			}
+		]
+	}
+}

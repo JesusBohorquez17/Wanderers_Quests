@@ -1,0 +1,33 @@
+{
+	"id": "wanderers_quests:rare_ghast_sniping",
+	"rarity": "RARE",
+	"min_rank": 3,
+	"archetype": "hunter",
+	"title_key": "quest.wanderers_quests.rare_ghast_sniping.title",
+	"description_key": "quest.wanderers_quests.rare_ghast_sniping.description",
+	"objectives": [
+		{
+			"type": "KILL_ENTITY",
+			"target": "minecraft:ghast",
+			"count": 5
+		}
+	],
+	"rewards": {
+		"xp": 250,
+		"reputation": 60,
+		"items": [
+			{
+				"id": "minecraft:emerald",
+				"count": 12
+			},
+			{
+				"id": "minecraft:ghast_tear",
+				"count": 2
+			},
+			{
+				"id": "minecraft:spectral_arrow",
+				"count": 16
+			}
+		]
+	}
+}

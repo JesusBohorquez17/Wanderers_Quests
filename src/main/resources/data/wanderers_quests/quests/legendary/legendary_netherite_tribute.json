@@ -1,0 +1,37 @@
+{
+	"id": "wanderers_quests:legendary_netherite_tribute",
+	"rarity": "LEGENDARY",
+	"min_rank": 5,
+	"archetype": "merchant",
+	"title_key": "quest.wanderers_quests.legendary_netherite_tribute.title",
+	"description_key": "quest.wanderers_quests.legendary_netherite_tribute.description",
+	"objectives": [
+		{
+			"type": "COLLECT_ITEM",
+			"target": "minecraft:netherite_scrap",
+			"count": 8
+		}
+	],
+	"rewards": {
+		"xp": 1200,
+		"reputation": 400,
+		"items": [
+			{
+				"id": "minecraft:emerald",
+				"count": 64
+			},
+			{
+				"id": "minecraft:netherite_ingot",
+				"count": 1
+			},
+			{
+				"id": "minecraft:enchanted_golden_apple",
+				"count": 1
+			},
+			{
+				"id": "minecraft:experience_bottle",
+				"count": 16
+			}
+		]
+	}
+}

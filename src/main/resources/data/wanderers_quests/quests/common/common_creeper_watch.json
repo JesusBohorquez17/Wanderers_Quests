@@ -1,0 +1,29 @@
+{
+	"id": "wanderers_quests:common_creeper_watch",
+	"rarity": "COMMON",
+	"min_rank": 1,
+	"archetype": "hunter",
+	"title_key": "quest.wanderers_quests.common_creeper_watch.title",
+	"description_key": "quest.wanderers_quests.common_creeper_watch.description",
+	"objectives": [
+		{
+			"type": "KILL_ENTITY",
+			"target": "minecraft:creeper",
+			"count": 5
+		}
+	],
+	"rewards": {
+		"xp": 50,
+		"reputation": 10,
+		"items": [
+			{
+				"id": "minecraft:emerald",
+				"count": 3
+			},
+			{
+				"id": "minecraft:torch",
+				"count": 8
+			}
+		]
+	}
+}

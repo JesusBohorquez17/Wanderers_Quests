@@ -18,7 +18,9 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.locale.Language;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.FormattedText;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.item.ItemStack;
@@ -352,12 +354,9 @@ public class NpcContractScreen extends Screen {
 			);
 			drawClippedComponent(graphics, titleLine, cardLeft + 8, cardY + 5, maxTextWidth, 0xFFFFFFFF);
 
-			// Row 2: First Objective
+			// Row 2: Objective summary (supports single & multi-objective contracts cleanly)
 			if (!def.objectives().isEmpty()) {
-				QuestObjective firstObj = def.objectives().get(0);
-				Component objText = activeOpt.isPresent()
-						? QuestTextFormatter.formatObjectiveProgress(firstObj, activeOpt.get().getProgress(0))
-						: QuestTextFormatter.formatObjectiveOffer(firstObj);
+				Component objText = buildCardObjectiveSummary(def, activeOpt);
 				int objColor = (activeOpt.isPresent() && activeOpt.get().isReadyToTurnIn()) ? 0xFF55FF55 : 0xFFD0D4DC;
 				drawClippedComponent(graphics, objText, cardLeft + 8, cardY + 18, maxTextWidth, objColor);
 			}
@@ -389,30 +388,78 @@ public class NpcContractScreen extends Screen {
 				iconX += 18;
 			}
 
-			// Record description tooltip when hovering over card title area (drawn in render() above widgets)
+			// Record full description & multi-objective tooltip when hovering over card content area
 			if (mouseX >= cardLeft + 6 && mouseX <= cardLeft + maxTextWidth
-					&& mouseY >= cardY + 3 && mouseY <= cardY + 16) {
+					&& mouseY >= cardY + 2 && mouseY <= cardY + CARD_HEIGHT - 3) {
 				List<Component> tip = new ArrayList<>();
 				tip.add(def.getColoredTitle());
 				tip.add(def.getDescription().withStyle(ChatFormatting.GRAY));
 				for (int o = 0; o < def.objectives().size(); o++) {
 					QuestObjective obj = def.objectives().get(o);
-					Component line = activeOpt.isPresent()
-							? QuestTextFormatter.formatObjectiveProgress(obj, activeOpt.get().getProgress(o))
-							: QuestTextFormatter.formatObjectiveOffer(obj);
-					tip.add(line.copy().withStyle(ChatFormatting.AQUA));
+					if (activeOpt.isPresent()) {
+						int cur = activeOpt.get().getProgress(o);
+						boolean done = cur >= obj.count();
+						tip.add(QuestTextFormatter.formatObjectiveProgress(obj, cur)
+								.withStyle(done ? ChatFormatting.GREEN : ChatFormatting.AQUA));
+					} else {
+						tip.add(QuestTextFormatter.formatObjectiveOffer(obj).withStyle(ChatFormatting.AQUA));
+					}
 				}
 				this.pendingCardTooltip = tip;
 			}
 		}
 	}
 
+	private static Component buildCardObjectiveSummary(QuestDefinition def, Optional<ActiveQuest> activeOpt) {
+		List<QuestObjective> objectives = def.objectives();
+		if (objectives.size() == 1) {
+			QuestObjective single = objectives.get(0);
+			return activeOpt.isPresent()
+					? QuestTextFormatter.formatObjectiveProgress(single, activeOpt.get().getProgress(0))
+					: QuestTextFormatter.formatObjectiveOffer(single);
+		}
+
+		if (activeOpt.isPresent()) {
+			ActiveQuest active = activeOpt.get();
+			int completedCount = 0;
+			int focusIndex = objectives.size() - 1;
+			boolean foundIncomplete = false;
+			for (int i = 0; i < objectives.size(); i++) {
+				if (active.getProgress(i) >= objectives.get(i).count()) {
+					completedCount++;
+				} else if (!foundIncomplete) {
+					focusIndex = i;
+					foundIncomplete = true;
+				}
+			}
+			Component primary = QuestTextFormatter.formatObjectiveProgress(
+					objectives.get(focusIndex),
+					active.getProgress(focusIndex)
+			);
+			return Component.translatable(
+					"gui.wanderers_quests.card.multi_active_summary",
+					primary,
+					completedCount,
+					objectives.size()
+			);
+		}
+
+		Component firstOffer = QuestTextFormatter.formatObjectiveOffer(objectives.get(0));
+		return Component.translatable(
+				"gui.wanderers_quests.card.multi_offer_summary",
+				firstOffer,
+				objectives.size() - 1
+		);
+	}
+
 	private void drawClippedComponent(GuiGraphics graphics, Component text, int x, int y, int maxWidth, int color) {
 		if (this.font.width(text) <= maxWidth) {
 			graphics.drawString(this.font, text, x, y, color, false);
 		} else {
-			String clipped = this.font.plainSubstrByWidth(text.getString(), Math.max(10, maxWidth - 8)) + "...";
-			graphics.drawString(this.font, clipped, x, y, color, false);
+			Component ellipsis = Component.literal("...");
+			int available = Math.max(10, maxWidth - this.font.width(ellipsis));
+			FormattedText clipped = FormattedText.composite(this.font.substrByWidth(text, available), ellipsis);
+			graphics.drawString(this.font, Language.getInstance().getVisualOrder(clipped), x, y, color, false);
 		}
 	}
 

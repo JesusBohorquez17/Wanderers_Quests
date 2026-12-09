@@ -1,0 +1,33 @@
+{
+	"id": "wanderers_quests:rare_gold_reserve",
+	"rarity": "RARE",
+	"min_rank": 3,
+	"archetype": "merchant",
+	"title_key": "quest.wanderers_quests.rare_gold_reserve.title",
+	"description_key": "quest.wanderers_quests.rare_gold_reserve.description",
+	"objectives": [
+		{
+			"type": "COLLECT_ITEM",
+			"target": "minecraft:gold_ingot",
+			"count": 24
+		}
+	],
+	"rewards": {
+		"xp": 250,
+		"reputation": 60,
+		"items": [
+			{
+				"id": "minecraft:emerald",
+				"count": 12
+			},
+			{
+				"id": "minecraft:diamond",
+				"count": 1
+			},
+			{
+				"id": "minecraft:golden_carrot",
+				"count": 6
+			}
+		]
+	}
+}

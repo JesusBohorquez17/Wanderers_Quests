@@ -1,0 +1,29 @@
+{
+	"id": "wanderers_quests:uncommon_amethyst_collector",
+	"rarity": "UNCOMMON",
+	"min_rank": 2,
+	"archetype": "merchant",
+	"title_key": "quest.wanderers_quests.uncommon_amethyst_collector.title",
+	"description_key": "quest.wanderers_quests.uncommon_amethyst_collector.description",
+	"objectives": [
+		{
+			"type": "COLLECT_ITEM",
+			"target": "minecraft:amethyst_shard",
+			"count": 16
+		}
+	],
+	"rewards": {
+		"xp": 120,
+		"reputation": 25,
+		"items": [
+			{
+				"id": "minecraft:emerald",
+				"count": 6
+			},
+			{
+				"id": "minecraft:lapis_lazuli",
+				"count": 6
+			}
+		]
+	}
+}

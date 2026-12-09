@@ -1,0 +1,33 @@
+{
+	"id": "wanderers_quests:rare_enderman_hunt",
+	"rarity": "RARE",
+	"min_rank": 3,
+	"archetype": "hunter",
+	"title_key": "quest.wanderers_quests.rare_enderman_hunt.title",
+	"description_key": "quest.wanderers_quests.rare_enderman_hunt.description",
+	"objectives": [
+		{
+			"type": "KILL_ENTITY",
+			"target": "minecraft:enderman",
+			"count": 10
+		}
+	],
+	"rewards": {
+		"xp": 250,
+		"reputation": 60,
+		"items": [
+			{
+				"id": "minecraft:emerald",
+				"count": 12
+			},
+			{
+				"id": "minecraft:ender_pearl",
+				"count": 4
+			},
+			{
+				"id": "minecraft:experience_bottle",
+				"count": 4
+			}
+		]
+	}
+}

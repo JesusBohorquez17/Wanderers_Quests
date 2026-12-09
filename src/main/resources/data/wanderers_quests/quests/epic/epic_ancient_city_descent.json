@@ -1,0 +1,33 @@
+{
+	"id": "wanderers_quests:epic_ancient_city_descent",
+	"rarity": "EPIC",
+	"min_rank": 4,
+	"archetype": "cartographer",
+	"title_key": "quest.wanderers_quests.epic_ancient_city_descent.title",
+	"description_key": "quest.wanderers_quests.epic_ancient_city_descent.description",
+	"objectives": [
+		{
+			"type": "VISIT_STRUCTURE",
+			"target": "minecraft:ancient_city",
+			"count": 1
+		}
+	],
+	"rewards": {
+		"xp": 500,
+		"reputation": 150,
+		"items": [
+			{
+				"id": "minecraft:emerald",
+				"count": 26
+			},
+			{
+				"id": "minecraft:echo_shard",
+				"count": 2
+			},
+			{
+				"id": "minecraft:golden_apple",
+				"count": 2
+			}
+		]
+	}
+}

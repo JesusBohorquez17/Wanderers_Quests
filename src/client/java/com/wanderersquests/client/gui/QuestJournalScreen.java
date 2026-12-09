@@ -15,7 +15,9 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.locale.Language;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.FormattedText;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvents;
 
@@ -322,10 +324,38 @@ public class QuestJournalScreen extends Screen {
 			float progressRatio = 0.0F;
 			if (optionalDef.isPresent() && !optionalDef.get().objectives().isEmpty()) {
 				QuestDefinition def = optionalDef.get();
-				QuestObjective obj = def.objectives().get(0);
-				int cur = active.getProgress(0);
-				progressRatio = Math.max(0.0F, Math.min(1.0F, cur / (float) Math.max(1, obj.count())));
-				Component objComp = QuestTextFormatter.formatObjectiveProgress(obj, cur);
+				List<QuestObjective> objectives = def.objectives();
+				float ratioSum = 0.0F;
+				int completedCount = 0;
+				int focusIndex = objectives.size() - 1;
+				boolean foundIncomplete = false;
+
+				for (int o = 0; o < objectives.size(); o++) {
+					QuestObjective obj = objectives.get(o);
+					int cur = active.getProgress(o);
+					int target = Math.max(1, obj.count());
+					ratioSum += Math.max(0.0F, Math.min(1.0F, cur / (float) target));
+					if (cur >= target) {
+						completedCount++;
+					} else if (!foundIncomplete) {
+						focusIndex = o;
+						foundIncomplete = true;
+					}
+				}
+
+				progressRatio = ratioSum / objectives.size();
+				Component primaryObj = QuestTextFormatter.formatObjectiveProgress(
+						objectives.get(focusIndex),
+						active.getProgress(focusIndex)
+				);
+				Component objComp = objectives.size() > 1
+						? Component.translatable(
+								"gui.wanderers_quests.card.multi_active_summary",
+								primaryObj,
+								completedCount,
+								objectives.size()
+						)
+						: primaryObj;
 				int color = active.isReadyToTurnIn() ? 0xFF55FF55 : 0xFFD4D8E0;
 				drawClipped(graphics, objComp, cardLeft + 8, cardY + 18, maxTextWidth, color);
 			}
@@ -352,14 +382,17 @@ public class QuestJournalScreen extends Screen {
 
 			if (optionalDef.isPresent()
 					&& mouseX >= cardLeft + 6 && mouseX <= cardLeft + maxTextWidth
-					&& mouseY >= cardY + 3 && mouseY <= cardY + 16) {
+					&& mouseY >= cardY + 2 && mouseY <= cardY + ACTIVE_CARD_HEIGHT - 3) {
 				QuestDefinition def = optionalDef.get();
 				List<Component> tip = new ArrayList<>();
 				tip.add(def.getColoredTitle());
 				tip.add(def.getDescription().withStyle(ChatFormatting.GRAY));
 				for (int o = 0; o < def.objectives().size(); o++) {
-					tip.add(QuestTextFormatter.formatObjectiveProgress(def.objectives().get(o), active.getProgress(o))
-							.withStyle(ChatFormatting.AQUA));
+					QuestObjective obj = def.objectives().get(o);
+					int cur = active.getProgress(o);
+					boolean done = cur >= obj.count();
+					tip.add(QuestTextFormatter.formatObjectiveProgress(obj, cur)
+							.withStyle(done ? ChatFormatting.GREEN : ChatFormatting.AQUA));
 				}
 				this.pendingCardTooltip = tip;
 			}
@@ -544,8 +577,10 @@ public class QuestJournalScreen extends Screen {
 		if (this.font.width(text) <= maxWidth) {
 			graphics.drawString(this.font, text, x, y, color, false);
 		} else {
-			String clipped = this.font.plainSubstrByWidth(text.getString(), Math.max(10, maxWidth - 8)) + "...";
-			graphics.drawString(this.font, clipped, x, y, color, false);
+			Component ellipsis = Component.literal("...");
+			int available = Math.max(10, maxWidth - this.font.width(ellipsis));
+			FormattedText clipped = FormattedText.composite(this.font.substrByWidth(text, available), ellipsis);
+			graphics.drawString(this.font, Language.getInstance().getVisualOrder(clipped), x, y, color, false);
 		}
 	}
 

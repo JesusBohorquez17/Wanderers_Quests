@@ -1,0 +1,29 @@
+{
+	"id": "wanderers_quests:common_cobblestone_order",
+	"rarity": "COMMON",
+	"min_rank": 1,
+	"archetype": "merchant",
+	"title_key": "quest.wanderers_quests.common_cobblestone_order.title",
+	"description_key": "quest.wanderers_quests.common_cobblestone_order.description",
+	"objectives": [
+		{
+			"type": "COLLECT_ITEM",
+			"target": "minecraft:cobblestone",
+			"count": 64
+		}
+	],
+	"rewards": {
+		"xp": 50,
+		"reputation": 10,
+		"items": [
+			{
+				"id": "minecraft:emerald",
+				"count": 2
+			},
+			{
+				"id": "minecraft:iron_ingot",
+				"count": 2
+			}
+		]
+	}
+}

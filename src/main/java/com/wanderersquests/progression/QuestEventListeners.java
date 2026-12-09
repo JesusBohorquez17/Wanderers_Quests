@@ -362,7 +362,8 @@ public final class QuestEventListeners {
 				idMatches = structureRegistry.wrapAsHolder(structure).is(targetTag);
 			} else {
 				ResourceLocation key = structureRegistry.getKey(structure);
-				idMatches = targetLoc.equals(key);
+				idMatches = targetLoc.equals(key)
+						|| structureRegistry.wrapAsHolder(structure).is(TagKey.create(Registries.STRUCTURE, targetLoc));
 			}
 
 			if (!idMatches) {

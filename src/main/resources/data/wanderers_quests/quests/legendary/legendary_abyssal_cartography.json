@@ -1,0 +1,43 @@
+{
+	"id": "wanderers_quests:legendary_abyssal_cartography",
+	"rarity": "LEGENDARY",
+	"min_rank": 5,
+	"archetype": "cartographer",
+	"title_key": "quest.wanderers_quests.legendary_abyssal_cartography.title",
+	"description_key": "quest.wanderers_quests.legendary_abyssal_cartography.description",
+	"objectives": [
+		{
+			"type": "VISIT_BIOME",
+			"target": "minecraft:deep_dark",
+			"count": 1
+		},
+		{
+			"type": "VISIT_BIOME",
+			"target": "minecraft:mushroom_fields",
+			"count": 1
+		},
+		{
+			"type": "VISIT_BIOME",
+			"target": "minecraft:end_highlands",
+			"count": 1
+		}
+	],
+	"rewards": {
+		"xp": 1200,
+		"reputation": 400,
+		"items": [
+			{
+				"id": "minecraft:emerald",
+				"count": 56
+			},
+			{
+				"id": "minecraft:diamond",
+				"count": 6
+			},
+			{
+				"id": "minecraft:enchanted_golden_apple",
+				"count": 1
+			}
+		]
+	}
+}

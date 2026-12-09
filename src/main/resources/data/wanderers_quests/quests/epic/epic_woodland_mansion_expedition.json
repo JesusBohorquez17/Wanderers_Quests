@@ -1,0 +1,38 @@
+{
+	"id": "wanderers_quests:epic_woodland_mansion_expedition",
+	"rarity": "EPIC",
+	"min_rank": 4,
+	"archetype": "cartographer",
+	"title_key": "quest.wanderers_quests.epic_woodland_mansion_expedition.title",
+	"description_key": "quest.wanderers_quests.epic_woodland_mansion_expedition.description",
+	"objectives": [
+		{
+			"type": "VISIT_STRUCTURE",
+			"target": "minecraft:mansion",
+			"count": 1
+		},
+		{
+			"type": "KILL_ENTITY",
+			"target": "minecraft:vindicator",
+			"count": 10
+		}
+	],
+	"rewards": {
+		"xp": 500,
+		"reputation": 150,
+		"items": [
+			{
+				"id": "minecraft:emerald",
+				"count": 28
+			},
+			{
+				"id": "minecraft:diamond",
+				"count": 3
+			},
+			{
+				"id": "minecraft:name_tag",
+				"count": 1
+			}
+		]
+	}
+}

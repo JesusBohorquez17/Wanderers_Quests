@@ -1,0 +1,29 @@
+{
+	"id": "wanderers_quests:uncommon_desert_pyramid_scout",
+	"rarity": "UNCOMMON",
+	"min_rank": 2,
+	"archetype": "cartographer",
+	"title_key": "quest.wanderers_quests.uncommon_desert_pyramid_scout.title",
+	"description_key": "quest.wanderers_quests.uncommon_desert_pyramid_scout.description",
+	"objectives": [
+		{
+			"type": "VISIT_STRUCTURE",
+			"target": "minecraft:desert_pyramid",
+			"count": 1
+		}
+	],
+	"rewards": {
+		"xp": 120,
+		"reputation": 25,
+		"items": [
+			{
+				"id": "minecraft:emerald",
+				"count": 7
+			},
+			{
+				"id": "minecraft:gold_ingot",
+				"count": 3
+			}
+		]
+	}
+}

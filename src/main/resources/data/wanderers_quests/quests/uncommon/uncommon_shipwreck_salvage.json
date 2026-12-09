@@ -1,0 +1,34 @@
+{
+	"id": "wanderers_quests:uncommon_shipwreck_salvage",
+	"rarity": "UNCOMMON",
+	"min_rank": 2,
+	"archetype": "explorer",
+	"title_key": "quest.wanderers_quests.uncommon_shipwreck_salvage.title",
+	"description_key": "quest.wanderers_quests.uncommon_shipwreck_salvage.description",
+	"objectives": [
+		{
+			"type": "VISIT_STRUCTURE",
+			"target": "minecraft:shipwreck",
+			"count": 1
+		},
+		{
+			"type": "COLLECT_ITEM",
+			"target": "minecraft:iron_ingot",
+			"count": 8
+		}
+	],
+	"rewards": {
+		"xp": 120,
+		"reputation": 25,
+		"items": [
+			{
+				"id": "minecraft:emerald",
+				"count": 7
+			},
+			{
+				"id": "minecraft:nautilus_shell",
+				"count": 1
+			}
+		]
+	}
+}

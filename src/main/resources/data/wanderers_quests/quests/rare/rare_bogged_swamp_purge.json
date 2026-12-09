@@ -1,0 +1,33 @@
+{
+	"id": "wanderers_quests:rare_bogged_swamp_purge",
+	"rarity": "RARE",
+	"min_rank": 3,
+	"archetype": "hunter",
+	"title_key": "quest.wanderers_quests.rare_bogged_swamp_purge.title",
+	"description_key": "quest.wanderers_quests.rare_bogged_swamp_purge.description",
+	"objectives": [
+		{
+			"type": "KILL_ENTITY",
+			"target": "minecraft:bogged",
+			"count": 12
+		}
+	],
+	"rewards": {
+		"xp": 250,
+		"reputation": 60,
+		"items": [
+			{
+				"id": "minecraft:emerald",
+				"count": 11
+			},
+			{
+				"id": "minecraft:golden_apple",
+				"count": 1
+			},
+			{
+				"id": "minecraft:arrow",
+				"count": 12
+			}
+		]
+	}
+}

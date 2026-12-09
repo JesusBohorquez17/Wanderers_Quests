@@ -1,0 +1,33 @@
+{
+	"id": "wanderers_quests:epic_evoker_inquisition",
+	"rarity": "EPIC",
+	"min_rank": 4,
+	"archetype": "hunter",
+	"title_key": "quest.wanderers_quests.epic_evoker_inquisition.title",
+	"description_key": "quest.wanderers_quests.epic_evoker_inquisition.description",
+	"objectives": [
+		{
+			"type": "KILL_ENTITY",
+			"target": "minecraft:evoker",
+			"count": 4
+		}
+	],
+	"rewards": {
+		"xp": 500,
+		"reputation": 150,
+		"items": [
+			{
+				"id": "minecraft:emerald",
+				"count": 28
+			},
+			{
+				"id": "minecraft:totem_of_undying",
+				"count": 1
+			},
+			{
+				"id": "minecraft:diamond",
+				"count": 2
+			}
+		]
+	}
+}

@@ -1,0 +1,38 @@
+{
+	"id": "wanderers_quests:legendary_double_boss_gauntlet",
+	"rarity": "LEGENDARY",
+	"min_rank": 5,
+	"archetype": "hunter",
+	"title_key": "quest.wanderers_quests.legendary_double_boss_gauntlet.title",
+	"description_key": "quest.wanderers_quests.legendary_double_boss_gauntlet.description",
+	"objectives": [
+		{
+			"type": "KILL_BOSS",
+			"target": "minecraft:elder_guardian",
+			"count": 1
+		},
+		{
+			"type": "KILL_BOSS",
+			"target": "minecraft:wither",
+			"count": 1
+		}
+	],
+	"rewards": {
+		"xp": 1200,
+		"reputation": 400,
+		"items": [
+			{
+				"id": "minecraft:emerald",
+				"count": 64
+			},
+			{
+				"id": "minecraft:netherite_ingot",
+				"count": 2
+			},
+			{
+				"id": "minecraft:enchanted_golden_apple",
+				"count": 1
+			}
+		]
+	}
+}

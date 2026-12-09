@@ -1,0 +1,33 @@
+{
+	"id": "wanderers_quests:uncommon_phantom_skies",
+	"rarity": "UNCOMMON",
+	"min_rank": 2,
+	"archetype": "hunter",
+	"title_key": "quest.wanderers_quests.uncommon_phantom_skies.title",
+	"description_key": "quest.wanderers_quests.uncommon_phantom_skies.description",
+	"objectives": [
+		{
+			"type": "KILL_ENTITY",
+			"target": "minecraft:phantom",
+			"count": 6
+		}
+	],
+	"rewards": {
+		"xp": 120,
+		"reputation": 25,
+		"items": [
+			{
+				"id": "minecraft:emerald",
+				"count": 6
+			},
+			{
+				"id": "minecraft:phantom_membrane",
+				"count": 2
+			},
+			{
+				"id": "minecraft:arrow",
+				"count": 8
+			}
+		]
+	}
+}

@@ -66,6 +66,10 @@ public final class QuestTextFormatter {
 				return new ItemStack(item.get()).getHoverName();
 			}
 		} else if (type == ObjectiveType.VISIT_BIOME) {
+			String customBiomeKey = "biome.wanderers_quests." + loc.getNamespace() + "." + loc.getPath();
+			if (I18n.exists(customBiomeKey)) {
+				return Component.translatable(customBiomeKey);
+			}
 			String biomeKey = "biome." + loc.getNamespace() + "." + loc.getPath();
 			if (I18n.exists(biomeKey)) {
 				return Component.translatable(biomeKey);

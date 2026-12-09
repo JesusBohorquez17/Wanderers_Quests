@@ -1,0 +1,33 @@
+{
+	"id": "wanderers_quests:epic_ravager_tamer",
+	"rarity": "EPIC",
+	"min_rank": 4,
+	"archetype": "hunter",
+	"title_key": "quest.wanderers_quests.epic_ravager_tamer.title",
+	"description_key": "quest.wanderers_quests.epic_ravager_tamer.description",
+	"objectives": [
+		{
+			"type": "KILL_ENTITY",
+			"target": "minecraft:ravager",
+			"count": 3
+		}
+	],
+	"rewards": {
+		"xp": 500,
+		"reputation": 150,
+		"items": [
+			{
+				"id": "minecraft:emerald",
+				"count": 25
+			},
+			{
+				"id": "minecraft:saddle",
+				"count": 1
+			},
+			{
+				"id": "minecraft:diamond",
+				"count": 2
+			}
+		]
+	}
+}

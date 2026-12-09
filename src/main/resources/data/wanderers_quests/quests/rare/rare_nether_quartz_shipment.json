@@ -1,0 +1,29 @@
+{
+	"id": "wanderers_quests:rare_nether_quartz_shipment",
+	"rarity": "RARE",
+	"min_rank": 3,
+	"archetype": "merchant",
+	"title_key": "quest.wanderers_quests.rare_nether_quartz_shipment.title",
+	"description_key": "quest.wanderers_quests.rare_nether_quartz_shipment.description",
+	"objectives": [
+		{
+			"type": "COLLECT_ITEM",
+			"target": "minecraft:quartz",
+			"count": 48
+		}
+	],
+	"rewards": {
+		"xp": 250,
+		"reputation": 60,
+		"items": [
+			{
+				"id": "minecraft:emerald",
+				"count": 10
+			},
+			{
+				"id": "minecraft:experience_bottle",
+				"count": 6
+			}
+		]
+	}
+}

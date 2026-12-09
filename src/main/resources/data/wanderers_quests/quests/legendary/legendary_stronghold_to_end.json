@@ -1,0 +1,43 @@
+{
+	"id": "wanderers_quests:legendary_stronghold_to_end",
+	"rarity": "LEGENDARY",
+	"min_rank": 5,
+	"archetype": "any",
+	"title_key": "quest.wanderers_quests.legendary_stronghold_to_end.title",
+	"description_key": "quest.wanderers_quests.legendary_stronghold_to_end.description",
+	"objectives": [
+		{
+			"type": "VISIT_STRUCTURE",
+			"target": "minecraft:stronghold",
+			"count": 1
+		},
+		{
+			"type": "KILL_ENTITY",
+			"target": "minecraft:enderman",
+			"count": 20
+		},
+		{
+			"type": "COLLECT_ITEM",
+			"target": "minecraft:ender_eye",
+			"count": 12
+		}
+	],
+	"rewards": {
+		"xp": 1200,
+		"reputation": 400,
+		"items": [
+			{
+				"id": "minecraft:emerald",
+				"count": 56
+			},
+			{
+				"id": "minecraft:diamond",
+				"count": 8
+			},
+			{
+				"id": "minecraft:totem_of_undying",
+				"count": 1
+			}
+		]
+	}
+}

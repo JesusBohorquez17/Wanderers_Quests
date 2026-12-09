@@ -1,0 +1,33 @@
+{
+	"id": "wanderers_quests:uncommon_drowned_patrol",
+	"rarity": "UNCOMMON",
+	"min_rank": 2,
+	"archetype": "hunter",
+	"title_key": "quest.wanderers_quests.uncommon_drowned_patrol.title",
+	"description_key": "quest.wanderers_quests.uncommon_drowned_patrol.description",
+	"objectives": [
+		{
+			"type": "KILL_ENTITY",
+			"target": "minecraft:drowned",
+			"count": 12
+		}
+	],
+	"rewards": {
+		"xp": 120,
+		"reputation": 25,
+		"items": [
+			{
+				"id": "minecraft:emerald",
+				"count": 5
+			},
+			{
+				"id": "minecraft:cooked_salmon",
+				"count": 4
+			},
+			{
+				"id": "minecraft:copper_ingot",
+				"count": 2
+			}
+		]
+	}
+}

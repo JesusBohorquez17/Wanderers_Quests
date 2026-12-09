@@ -1,0 +1,33 @@
+{
+	"id": "wanderers_quests:epic_wither_skeleton_crusade",
+	"rarity": "EPIC",
+	"min_rank": 4,
+	"archetype": "hunter",
+	"title_key": "quest.wanderers_quests.epic_wither_skeleton_crusade.title",
+	"description_key": "quest.wanderers_quests.epic_wither_skeleton_crusade.description",
+	"objectives": [
+		{
+			"type": "KILL_ENTITY",
+			"target": "minecraft:wither_skeleton",
+			"count": 20
+		}
+	],
+	"rewards": {
+		"xp": 500,
+		"reputation": 150,
+		"items": [
+			{
+				"id": "minecraft:emerald",
+				"count": 24
+			},
+			{
+				"id": "minecraft:diamond",
+				"count": 2
+			},
+			{
+				"id": "minecraft:experience_bottle",
+				"count": 8
+			}
+		]
+	}
+}

@@ -1,0 +1,33 @@
+{
+	"id": "wanderers_quests:rare_crimson_forest_mapping",
+	"rarity": "RARE",
+	"min_rank": 3,
+	"archetype": "cartographer",
+	"title_key": "quest.wanderers_quests.rare_crimson_forest_mapping.title",
+	"description_key": "quest.wanderers_quests.rare_crimson_forest_mapping.description",
+	"objectives": [
+		{
+			"type": "VISIT_BIOME",
+			"target": "minecraft:crimson_forest",
+			"count": 1
+		}
+	],
+	"rewards": {
+		"xp": 250,
+		"reputation": 60,
+		"items": [
+			{
+				"id": "minecraft:emerald",
+				"count": 11
+			},
+			{
+				"id": "minecraft:golden_apple",
+				"count": 1
+			},
+			{
+				"id": "minecraft:obsidian",
+				"count": 4
+			}
+		]
+	}
+}

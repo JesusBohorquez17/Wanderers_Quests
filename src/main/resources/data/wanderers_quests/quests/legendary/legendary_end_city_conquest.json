@@ -1,0 +1,38 @@
+{
+	"id": "wanderers_quests:legendary_end_city_conquest",
+	"rarity": "LEGENDARY",
+	"min_rank": 5,
+	"archetype": "explorer",
+	"title_key": "quest.wanderers_quests.legendary_end_city_conquest.title",
+	"description_key": "quest.wanderers_quests.legendary_end_city_conquest.description",
+	"objectives": [
+		{
+			"type": "VISIT_STRUCTURE",
+			"target": "minecraft:end_city",
+			"count": 1
+		},
+		{
+			"type": "KILL_ENTITY",
+			"target": "minecraft:shulker",
+			"count": 15
+		}
+	],
+	"rewards": {
+		"xp": 1200,
+		"reputation": 400,
+		"items": [
+			{
+				"id": "minecraft:emerald",
+				"count": 56
+			},
+			{
+				"id": "minecraft:shulker_shell",
+				"count": 4
+			},
+			{
+				"id": "minecraft:diamond",
+				"count": 6
+			}
+		]
+	}
+}

@@ -1,0 +1,29 @@
+{
+	"id": "wanderers_quests:uncommon_copper_foundry",
+	"rarity": "UNCOMMON",
+	"min_rank": 2,
+	"archetype": "merchant",
+	"title_key": "quest.wanderers_quests.uncommon_copper_foundry.title",
+	"description_key": "quest.wanderers_quests.uncommon_copper_foundry.description",
+	"objectives": [
+		{
+			"type": "COLLECT_ITEM",
+			"target": "minecraft:copper_ingot",
+			"count": 32
+		}
+	],
+	"rewards": {
+		"xp": 120,
+		"reputation": 25,
+		"items": [
+			{
+				"id": "minecraft:emerald",
+				"count": 5
+			},
+			{
+				"id": "minecraft:iron_ingot",
+				"count": 4
+			}
+		]
+	}
+}

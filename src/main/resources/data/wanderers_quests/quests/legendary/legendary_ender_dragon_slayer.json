@@ -1,0 +1,37 @@
+{
+	"id": "wanderers_quests:legendary_ender_dragon_slayer",
+	"rarity": "LEGENDARY",
+	"min_rank": 5,
+	"archetype": "hunter",
+	"title_key": "quest.wanderers_quests.legendary_ender_dragon_slayer.title",
+	"description_key": "quest.wanderers_quests.legendary_ender_dragon_slayer.description",
+	"objectives": [
+		{
+			"type": "KILL_BOSS",
+			"target": "minecraft:ender_dragon",
+			"count": 1
+		}
+	],
+	"rewards": {
+		"xp": 1200,
+		"reputation": 400,
+		"items": [
+			{
+				"id": "minecraft:emerald",
+				"count": 64
+			},
+			{
+				"id": "minecraft:netherite_ingot",
+				"count": 1
+			},
+			{
+				"id": "minecraft:dragon_breath",
+				"count": 4
+			},
+			{
+				"id": "minecraft:enchanted_golden_apple",
+				"count": 1
+			}
+		]
+	}
+}

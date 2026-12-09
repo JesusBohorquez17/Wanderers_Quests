@@ -1,0 +1,33 @@
+{
+	"id": "wanderers_quests:epic_diamond_vault",
+	"rarity": "EPIC",
+	"min_rank": 4,
+	"archetype": "merchant",
+	"title_key": "quest.wanderers_quests.epic_diamond_vault.title",
+	"description_key": "quest.wanderers_quests.epic_diamond_vault.description",
+	"objectives": [
+		{
+			"type": "COLLECT_ITEM",
+			"target": "minecraft:diamond",
+			"count": 12
+		}
+	],
+	"rewards": {
+		"xp": 500,
+		"reputation": 150,
+		"items": [
+			{
+				"id": "minecraft:emerald",
+				"count": 32
+			},
+			{
+				"id": "minecraft:netherite_scrap",
+				"count": 2
+			},
+			{
+				"id": "minecraft:experience_bottle",
+				"count": 10
+			}
+		]
+	}
+}

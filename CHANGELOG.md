@@ -1,0 +1,25 @@
+# Changelog — Wanderer's Quests
+
+Todos los cambios notables de este proyecto se documentan en este archivo.
+
+## [1.0.1] — 2026-12-09
+
+### Añadido
+- **Expansión de 40 nuevas misiones data-driven** (8 nuevas por cada nivel de rareza: `COMMON`, `UNCOMMON`, `RARE`, `EPIC` y `LEGENDARY`), llevando el catálogo incluido de **10 a 50 misiones jugables** (10 por rareza).
+- **Contratos multi-objetivo (2 y 3 objetivos simultáneos):** nuevas expediciones combinadas de exploración de estructuras/biomas, caza y entrega de botín (incluyendo contenido nativo de Minecraft 1.21 como `minecraft:trial_chambers`, `minecraft:breeze`, `minecraft:bogged`, `minecraft:breeze_rod`, `minecraft:trial_key` y `minecraft:ominous_trial_key`, además de `minecraft:ender_dragon` y reto doble de jefes).
+- **Cobertura completa de arquetipos especializados:** contratos dedicados para `explorer`, `hunter`, `cartographer`, `merchant` y `any`.
+- **Traducciones ampliadas (`es_es.json` y `en_us.json`):** 80 nuevas claves de título y descripción de misiones más nombres localizados para estructuras vanilla (`ruined_portal`, `desert_pyramid`, `shipwreck`, `fortress`, `trial_chambers`, `ancient_city`, `monument`, `mansion`, `end_city`, `stronghold`, etc.) con 100 % de paridad entre Español e Inglés.
+
+### Mejorado
+- **Interfaz multi-objetivo en `NpcContractScreen` y `QuestJournalScreen`:** cálculo ponderado real de la barra de progreso entre todos los objetivos de un contrato, enfoque dinámico sobre el siguiente objetivo pendiente, resumen `[completados/total obj.]`, truncamiento seguro preservando colores de rareza y tooltips completos con estado individual por objetivo.
+- **Detección de variantes de estructuras en servidor:** `VISIT_STRUCTURE` reconoce también etiquetas equivalentes de variantes vanilla (como variantes regionales de `#minecraft:ruined_portal` y `#minecraft:shipwreck`).
+
+---
+
+## [0.1.0-alpha] — 2026-12-08
+
+### Añadido
+- Lanzamiento inicial MVP con soporte multi-versión Stonecutter para **Minecraft `1.21.1`, `1.21.4` y `1.21.5`** (Fabric Loader + Fabric API, Java 21).
+- Entidad `wanderers_quests:guild_npc` con 4 arquetipos, IA acotada a `homePos`, indicadores flotantes `!` / `?` y generación natural de `wanderers_quests:explorer_camp`.
+- Motor data-driven `QuestManager`, persistencia por jugador con `AttachmentRegistry` (`copyOnDeath()`), 5 rarezas, 5 rangos de aventurero, networking `CustomPacketPayload` y comandos `/quests`.
+- Ítem `wanderers_quests:quest_journal`, tecla rápida `J`, pantallas `NpcContractScreen` y `QuestJournalScreen` (3 pestañas) y `QuestHudOverlay`.

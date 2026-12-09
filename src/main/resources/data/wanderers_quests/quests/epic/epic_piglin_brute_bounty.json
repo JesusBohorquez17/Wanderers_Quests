@@ -1,0 +1,37 @@
+{
+	"id": "wanderers_quests:epic_piglin_brute_bounty",
+	"rarity": "EPIC",
+	"min_rank": 4,
+	"archetype": "hunter",
+	"title_key": "quest.wanderers_quests.epic_piglin_brute_bounty.title",
+	"description_key": "quest.wanderers_quests.epic_piglin_brute_bounty.description",
+	"objectives": [
+		{
+			"type": "KILL_ENTITY",
+			"target": "minecraft:piglin_brute",
+			"count": 8
+		}
+	],
+	"rewards": {
+		"xp": 500,
+		"reputation": 150,
+		"items": [
+			{
+				"id": "minecraft:emerald",
+				"count": 26
+			},
+			{
+				"id": "minecraft:diamond",
+				"count": 2
+			},
+			{
+				"id": "minecraft:gold_ingot",
+				"count": 4
+			},
+			{
+				"id": "minecraft:golden_apple",
+				"count": 1
+			}
+		]
+	}
+}

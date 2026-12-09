@@ -1,0 +1,43 @@
+{
+	"id": "wanderers_quests:legendary_trial_mastery",
+	"rarity": "LEGENDARY",
+	"min_rank": 5,
+	"archetype": "explorer",
+	"title_key": "quest.wanderers_quests.legendary_trial_mastery.title",
+	"description_key": "quest.wanderers_quests.legendary_trial_mastery.description",
+	"objectives": [
+		{
+			"type": "VISIT_STRUCTURE",
+			"target": "minecraft:trial_chambers",
+			"count": 1
+		},
+		{
+			"type": "KILL_ENTITY",
+			"target": "minecraft:breeze",
+			"count": 12
+		},
+		{
+			"type": "COLLECT_ITEM",
+			"target": "minecraft:breeze_rod",
+			"count": 16
+		}
+	],
+	"rewards": {
+		"xp": 1200,
+		"reputation": 400,
+		"items": [
+			{
+				"id": "minecraft:emerald",
+				"count": 60
+			},
+			{
+				"id": "minecraft:ominous_trial_key",
+				"count": 2
+			},
+			{
+				"id": "minecraft:netherite_ingot",
+				"count": 1
+			}
+		]
+	}
+}

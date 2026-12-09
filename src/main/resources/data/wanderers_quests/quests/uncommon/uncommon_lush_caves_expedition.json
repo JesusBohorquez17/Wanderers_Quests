@@ -1,0 +1,33 @@
+{
+	"id": "wanderers_quests:uncommon_lush_caves_expedition",
+	"rarity": "UNCOMMON",
+	"min_rank": 2,
+	"archetype": "cartographer",
+	"title_key": "quest.wanderers_quests.uncommon_lush_caves_expedition.title",
+	"description_key": "quest.wanderers_quests.uncommon_lush_caves_expedition.description",
+	"objectives": [
+		{
+			"type": "VISIT_BIOME",
+			"target": "minecraft:lush_caves",
+			"count": 1
+		}
+	],
+	"rewards": {
+		"xp": 120,
+		"reputation": 25,
+		"items": [
+			{
+				"id": "minecraft:emerald",
+				"count": 6
+			},
+			{
+				"id": "minecraft:torch",
+				"count": 16
+			},
+			{
+				"id": "minecraft:golden_carrot",
+				"count": 4
+			}
+		]
+	}
+}

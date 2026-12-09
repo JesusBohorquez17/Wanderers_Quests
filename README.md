@@ -6,7 +6,7 @@
 
 - **Contratistas del Gremio (`wanderers_quests:guild_npc`):** NPCs persistentes con 4 arquetipos (`explorer`, `hunter`, `cartographer`, `merchant`), deambulación acotada a 8 bloques de su puesto (`homePos`), invulnerabilidad configurable e indicadores flotantes sobre su cabeza (`!` amarillo para contratos disponibles y `?` dorado para entregas listas).
 - **Generación de mundo (`wanderers_quests:explorer_camp`):** Campamentos de exploradores generados de forma natural en llanuras, bosques y taigas del Overworld con tienda de campaña, fogata, suministros y un Explorador del Gremio.
-- **Misiones Data-Driven en JSON:** Catálogo base de 10 misiones (2 por rareza) ampliable o personalizable mediante datapacks sin tocar código Java, con rotación automática de 3 ofertas por NPC cada día de Minecraft.
+- **Misiones Data-Driven en JSON:** Catálogo incluido de **50 misiones** (10 por cada nivel de rareza, incluyendo contratos multi-objetivo de 2 y 3 objetivos) ampliable o personalizable mediante datapacks sin tocar código Java, con rotación automática de 3 ofertas por NPC cada día de Minecraft.
 - **Progresión de Aventurero persistente:** 5 rangos (Novato a Maestro) que desbloquean contratos de mayor rareza y amplían el límite de misiones activas; los datos del jugador persisten entre sesiones y tras morir (`copyOnDeath()`).
 - **Multijugador cooperativo:** Progreso individual por `UUID` de jugador y crédito compartido en contratos de jefes (`KILL_BOSS`) para todos los participantes cercanos o que hayan infligido daño reciente.
 - **Diario de Encargos, GUI y HUD en tiempo real:** Ítem `wanderers_quests:quest_journal` (entregado en tu primer diálogo o crafteable), tecla rápida configurable (`J`), interfaz de contratos del NPC, Diario con 3 pestañas (*Activas*, *Historial* y *Rango*), widget HUD para la misión fijada y traducciones completas en Español (`es_es`) e Inglés (`en_us`).
@@ -36,7 +36,7 @@ El mod declara `"environment": "*"` en `fabric.mod.json`, por lo que **debe inst
 > [!WARNING]
 > **Errores frecuentes al iniciar el juego o servidor:**
 > - **Falta Fabric API:** Olvidar colocar el `.jar` de `fabric-api` dentro de la carpeta `mods/` impedirá que Fabric Loader inicie el mod.
-> - **Subversión incorrecta de Fabric API o del mod:** Cada subversión de Minecraft requiere su archivo exacto (por ejemplo, **no** uses `wanderers_quests-0.1.0-alpha+1.21.4.jar` ni `fabric-api-...+1.21.4.jar` sobre Minecraft `1.21.1`).
+> - **Subversión incorrecta de Fabric API o del mod:** Cada subversión de Minecraft requiere su archivo exacto (por ejemplo, **no** uses `wanderers_quests-1.0.1+1.21.4.jar` ni `fabric-api-...+1.21.4.jar` sobre Minecraft `1.21.1`).
 > - **Versión antigua de Java:** Ejecutar el servidor dedicado o lanzador con Java 17 provocará un error de versión de bytecode; asegúrate de usar **Java 21**.
 > - **Instalación en un solo lado en multijugador:** Como el mod registra entidades (`wanderers_quests:guild_npc`), ítems (`wanderers_quests:quest_journal`) y canales de red `CustomPayload`, debe estar presente tanto en el servidor como en todos los clientes que se conecten.
 
@@ -44,13 +44,13 @@ El mod declara `"environment": "*"` en `fabric.mod.json`, por lo que **debe inst
 
 1. Instala **Fabric Loader** (`>= 0.16.9`) para tu versión exacta de Minecraft (`1.21.1`, `1.21.4` o `1.21.5`).
 2. Descarga la versión correspondiente de **Fabric API** y colócala en la carpeta `mods` de tu instalación de Minecraft (`.minecraft/mods`).
-3. Copia el archivo `wanderers_quests-0.1.0-alpha+<versión_mc>.jar` (sin el sufijo `-sources`) dentro de la misma carpeta `mods`.
+3. Copia el archivo `wanderers_quests-1.0.1+<versión_mc>.jar` (sin el sufijo `-sources`) dentro de la misma carpeta `mods`.
 4. Inicia Minecraft con el perfil de Fabric.
 
 ### Instalación en Servidor Multijugador
 
 1. Instala **Fabric Server** (`>= 0.16.9`) con **Java 21** para la versión elegida (`1.21.1`, `1.21.4` o `1.21.5`).
-2. Coloca en la carpeta `mods/` del servidor tanto **Fabric API** como `wanderers_quests-0.1.0-alpha+<versión_mc>.jar`.
+2. Coloca en la carpeta `mods/` del servidor tanto **Fabric API** como `wanderers_quests-1.0.1+<versión_mc>.jar`.
 3. Asegúrate de que todos los jugadores instalen esa misma versión de Fabric Loader, Fabric API y Wanderer's Quests en sus clientes antes de conectarse.
 
 ---
@@ -235,9 +235,9 @@ El proyecto utiliza **Gradle 9.8.2**, **Fabric Loom `1.17.21`**, **Official Moja
 
 Al ejecutar `chiseledBuild` (o `build` en cualquier subversión), la tarea `buildAndCollect` copia automáticamente todos los artefactos finales remapeados a la carpeta raíz **`build/libs/`**:
 
-- `build/libs/wanderers_quests-0.1.0-alpha+1.21.1.jar` *(y `-sources.jar`)*
-- `build/libs/wanderers_quests-0.1.0-alpha+1.21.4.jar` *(y `-sources.jar`)*
-- `build/libs/wanderers_quests-0.1.0-alpha+1.21.5.jar` *(y `-sources.jar`)*
+- `build/libs/wanderers_quests-1.0.1+1.21.1.jar` *(y `-sources.jar`)*
+- `build/libs/wanderers_quests-1.0.1+1.21.4.jar` *(y `-sources.jar`)*
+- `build/libs/wanderers_quests-1.0.1+1.21.5.jar` *(y `-sources.jar`)*
 
 *(También se conservan individualmente en `versions/<versión>/build/libs/`.)*
 

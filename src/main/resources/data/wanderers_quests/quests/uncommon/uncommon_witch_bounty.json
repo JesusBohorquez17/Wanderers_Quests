@@ -1,0 +1,33 @@
+{
+	"id": "wanderers_quests:uncommon_witch_bounty",
+	"rarity": "UNCOMMON",
+	"min_rank": 2,
+	"archetype": "hunter",
+	"title_key": "quest.wanderers_quests.uncommon_witch_bounty.title",
+	"description_key": "quest.wanderers_quests.uncommon_witch_bounty.description",
+	"objectives": [
+		{
+			"type": "KILL_ENTITY",
+			"target": "minecraft:witch",
+			"count": 4
+		}
+	],
+	"rewards": {
+		"xp": 120,
+		"reputation": 25,
+		"items": [
+			{
+				"id": "minecraft:emerald",
+				"count": 6
+			},
+			{
+				"id": "minecraft:glowstone_dust",
+				"count": 4
+			},
+			{
+				"id": "minecraft:golden_carrot",
+				"count": 2
+			}
+		]
+	}
+}
