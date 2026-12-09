@@ -5,6 +5,7 @@ import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.suggestion.SuggestionProvider;
+import com.wanderersquests.compat.DynamicModQuestGenerator;
 import com.wanderersquests.config.ModConfig;
 import com.wanderersquests.entity.GuildNpcEntity;
 import com.wanderersquests.entity.ModEntities;
@@ -18,6 +19,7 @@ import com.wanderersquests.progression.QuestService;
 import com.wanderersquests.quest.QuestDefinition;
 import com.wanderersquests.quest.QuestManager;
 import com.wanderersquests.quest.QuestObjective;
+import com.wanderersquests.quest.QuestRarity;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
@@ -40,8 +42,10 @@ import net.minecraft.world.phys.Vec3;
 
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.stream.Collectors;
 
 public final class QuestCommands {
@@ -72,6 +76,14 @@ public final class QuestCommands {
 
 	private static final SuggestionProvider<CommandSourceStack> SUGGEST_ARCHETYPES = (context, builder) ->
 			SharedSuggestionProvider.suggest(SPAWN_ARCHETYPES, builder);
+
+	private static final SuggestionProvider<CommandSourceStack> SUGGEST_COMPAT_MODS = (context, builder) -> {
+		Set<String> modIds = new TreeSet<>();
+		for (QuestDefinition def : QuestManager.getInstance().getDynamicQuests()) {
+			def.sourceModId().ifPresent(modIds::add);
+		}
+		return SharedSuggestionProvider.suggest(modIds, builder);
+	};
 
 	private QuestCommands() {
 	}
@@ -164,6 +176,22 @@ public final class QuestCommands {
 										ctx.getSource(),
 										StringArgumentType.getString(ctx, "archetype")
 								))
+						)
+				)
+				.then(Commands.literal("compat")
+						.requires(source -> source.hasPermission(2))
+						.then(Commands.literal("info")
+								.executes(ctx -> executeCompatInfo(ctx.getSource()))
+						)
+						.then(Commands.literal("list")
+								.executes(ctx -> executeCompatList(ctx.getSource(), null))
+								.then(Commands.argument("mod_id", StringArgumentType.word())
+										.suggests(SUGGEST_COMPAT_MODS)
+										.executes(ctx -> executeCompatList(
+												ctx.getSource(),
+												StringArgumentType.getString(ctx, "mod_id")
+										))
+								)
 						)
 				)
 		);
@@ -260,11 +288,132 @@ public final class QuestCommands {
 
 	private static int executeReload(CommandSourceStack source) {
 		ModConfig.load();
-		int loadedCount = QuestManager.getInstance().reload(source.getServer().getResourceManager());
+		QuestManager manager = QuestManager.getInstance();
+		manager.reload(source.getServer().getResourceManager());
+		int totalCount = manager.regenerateExternalQuests(source.getServer());
+		int staticCount = manager.getStaticQuestCount();
+		int dynamicCount = manager.getDynamicQuestCount();
+		QuestService.purgeOrphanQuestsForAll(source.getServer());
 		ModNetworking.syncAllPlayers(source.getServer());
-		source.sendSuccess(() -> Component.translatable("command.wanderers_quests.reload.success", loadedCount)
-				.withStyle(ChatFormatting.GREEN), true);
-		return loadedCount;
+		source.sendSuccess(() -> Component.translatable(
+				"command.wanderers_quests.reload.success_detailed",
+				staticCount,
+				dynamicCount,
+				totalCount
+		).withStyle(ChatFormatting.GREEN), true);
+		return totalCount;
+	}
+
+	private static int executeCompatInfo(CommandSourceStack source) {
+		QuestManager manager = QuestManager.getInstance();
+		ModConfig config = ModConfig.get();
+		DynamicModQuestGenerator.GenerationReport report = manager.getLastCompatReport();
+
+		source.sendSuccess(() -> Component.translatable("command.wanderers_quests.compat.info.header")
+				.withStyle(ChatFormatting.GOLD), false);
+
+		if (!config.enableExternalModQuests || !report.enabled()) {
+			source.sendSuccess(() -> Component.translatable("command.wanderers_quests.compat.info.disabled")
+					.withStyle(ChatFormatting.YELLOW), false);
+			return 1;
+		}
+
+		source.sendSuccess(() -> Component.translatable("command.wanderers_quests.compat.info.enabled")
+				.withStyle(ChatFormatting.GREEN), false);
+		source.sendSuccess(() -> Component.translatable(
+				"command.wanderers_quests.compat.info.summary",
+				report.detectedModsCount(),
+				report.quests().size(),
+				manager.getStaticQuestCount()
+		).withStyle(ChatFormatting.WHITE), false);
+		source.sendSuccess(() -> Component.translatable(
+				"command.wanderers_quests.compat.info.categories",
+				report.mobCount(),
+				report.bossCount(),
+				report.biomeCount(),
+				report.structureCount()
+		).withStyle(ChatFormatting.AQUA), false);
+
+		Map<QuestRarity, Integer> byRarity = report.countByRarity();
+		source.sendSuccess(() -> Component.translatable(
+				"command.wanderers_quests.compat.info.rarities",
+				byRarity.getOrDefault(QuestRarity.COMMON, 0),
+				byRarity.getOrDefault(QuestRarity.UNCOMMON, 0),
+				byRarity.getOrDefault(QuestRarity.RARE, 0),
+				byRarity.getOrDefault(QuestRarity.EPIC, 0),
+				byRarity.getOrDefault(QuestRarity.LEGENDARY, 0)
+		).withStyle(ChatFormatting.GRAY), false);
+
+		if (report.hitPerModLimit() || report.hitTotalLimit()) {
+			String hitDetails = (report.hitPerModLimit() && report.hitTotalLimit())
+					? "maxExternalQuestsPerMod, maxTotalExternalQuests"
+					: (report.hitPerModLimit() ? "maxExternalQuestsPerMod" : "maxTotalExternalQuests");
+			source.sendSuccess(() -> Component.translatable(
+					"command.wanderers_quests.compat.info.limits_hit",
+					hitDetails,
+					config.maxExternalQuestsPerMod,
+					config.maxTotalExternalQuests
+			).withStyle(ChatFormatting.YELLOW), false);
+		} else {
+			source.sendSuccess(() -> Component.translatable(
+					"command.wanderers_quests.compat.info.limits_ok",
+					config.maxExternalQuestsPerMod,
+					config.maxTotalExternalQuests
+			).withStyle(ChatFormatting.GREEN), false);
+		}
+
+		return 1;
+	}
+
+	private static int executeCompatList(CommandSourceStack source, String modIdFilter) {
+		List<QuestDefinition> dynamicQuests = QuestManager.getInstance().getDynamicQuests();
+		String normalizedFilter = (modIdFilter == null || modIdFilter.isBlank())
+				? null
+				: modIdFilter.trim().toLowerCase(Locale.ROOT);
+
+		List<QuestDefinition> filtered = normalizedFilter == null
+				? dynamicQuests
+				: dynamicQuests.stream()
+						.filter(def -> def.sourceModId()
+								.map(id -> id.toLowerCase(Locale.ROOT).equals(normalizedFilter))
+								.orElse(false))
+						.toList();
+
+		if (filtered.isEmpty()) {
+			if (normalizedFilter == null) {
+				source.sendSuccess(() -> Component.translatable("command.wanderers_quests.compat.list.empty")
+						.withStyle(ChatFormatting.GRAY), false);
+			} else {
+				source.sendSuccess(() -> Component.translatable("command.wanderers_quests.compat.list.empty_mod", normalizedFilter)
+						.withStyle(ChatFormatting.GRAY), false);
+			}
+			return 0;
+		}
+
+		if (normalizedFilter == null) {
+			source.sendSuccess(() -> Component.translatable("command.wanderers_quests.compat.list.header", filtered.size())
+					.withStyle(ChatFormatting.GOLD), false);
+		} else {
+			source.sendSuccess(() -> Component.translatable(
+					"command.wanderers_quests.compat.list.header_mod",
+					normalizedFilter,
+					filtered.size()
+			).withStyle(ChatFormatting.GOLD), false);
+		}
+
+		for (QuestDefinition def : filtered) {
+			String objType = def.objectives().isEmpty() ? "-" : def.objectives().get(0).type().name();
+			String objTarget = def.objectives().isEmpty() ? "-" : def.objectives().get(0).target();
+			source.sendSuccess(() -> Component.translatable(
+					"command.wanderers_quests.compat.list.entry",
+					Component.literal(def.id().toString()).withStyle(ChatFormatting.WHITE),
+					def.rarity().getDisplayName(),
+					Component.literal(objType).withStyle(ChatFormatting.AQUA),
+					Component.literal(objTarget).withStyle(ChatFormatting.GRAY)
+			), false);
+		}
+
+		return filtered.size();
 	}
 
 	private static int executeRankSet(CommandSourceStack source, ServerPlayer target, int rankLevel) {

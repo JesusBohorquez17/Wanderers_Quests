@@ -76,7 +76,11 @@ public final class QuestHudOverlay {
 
 		Component headerTag = Component.translatable("hud.wanderers_quests.pinned_header")
 				.withStyle(ChatFormatting.GRAY);
-		Component questTitle = def.getColoredTitle();
+		Optional<net.minecraft.network.chat.MutableComponent> modBadge = QuestTextFormatter.formatModSourceBadge(def);
+		if (modBadge.isPresent()) {
+			headerTag = headerTag.copy().append(Component.literal(" ")).append(modBadge.get());
+		}
+		Component questTitle = QuestTextFormatter.formatQuestColoredTitle(def);
 
 		List<QuestObjective> objectives = def.objectives();
 		List<Component> objectiveLines = new ArrayList<>(objectives.size());

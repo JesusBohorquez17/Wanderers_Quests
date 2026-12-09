@@ -1,11 +1,15 @@
 package com.wanderersquests.client.gui;
 
 import com.wanderersquests.quest.ObjectiveType;
+import com.wanderersquests.quest.QuestDefinition;
 import com.wanderersquests.quest.QuestObjective;
+import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.resources.language.I18n;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.network.chat.TextColor;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.item.Item;
@@ -16,6 +20,75 @@ import java.util.Optional;
 
 public final class QuestTextFormatter {
 	private QuestTextFormatter() {
+	}
+
+	public static MutableComponent formatQuestTitle(QuestDefinition def) {
+		if (def.dynamicTitleArg().isEmpty()) {
+			return def.getTitle();
+		}
+		Component arg = resolveDynamicTargetName(def);
+		return Component.translatable(def.titleKey(), arg);
+	}
+
+	public static MutableComponent formatQuestColoredTitle(QuestDefinition def) {
+		return formatQuestTitle(def)
+				.withStyle(style -> style.withColor(TextColor.fromRgb(def.rarity().getColorHex())));
+	}
+
+	public static MutableComponent formatQuestDescription(QuestDefinition def) {
+		if (def.dynamicTitleArg().isEmpty()) {
+			return def.getDescription();
+		}
+		Component arg = resolveDynamicTargetName(def);
+		return Component.translatable(def.descriptionKey(), arg);
+	}
+
+	public static Optional<MutableComponent> formatModSourceBadge(QuestDefinition def) {
+		if (def.sourceModId().isEmpty()) {
+			return Optional.empty();
+		}
+		String modId = def.sourceModId().get();
+		String modDisplayName = resolveModDisplayName(modId);
+		return Optional.of(Component.translatable("gui.wanderers_quests.mod_source_badge", modDisplayName)
+				.withStyle(ChatFormatting.DARK_AQUA));
+	}
+
+	public static MutableComponent formatCardTitleWithRarityAndMod(QuestDefinition def) {
+		MutableComponent base = Component.translatable(
+				"gui.wanderers_quests.card.title_with_rarity",
+				formatQuestColoredTitle(def),
+				def.rarity().getDisplayName()
+		);
+		Optional<MutableComponent> badge = formatModSourceBadge(def);
+		if (badge.isPresent()) {
+			base.append(Component.literal(" ")).append(badge.get());
+		}
+		return base;
+	}
+
+	public static String resolveModDisplayName(String modId) {
+		if (modId == null || modId.isBlank()) {
+			return "";
+		}
+		try {
+			return FabricLoader.getInstance()
+					.getModContainer(modId)
+					.map(container -> container.getMetadata().getName())
+					.filter(name -> name != null && !name.isBlank())
+					.orElseGet(() -> humanizePath(modId));
+		} catch (RuntimeException ignored) {
+			return humanizePath(modId);
+		}
+	}
+
+	private static Component resolveDynamicTargetName(QuestDefinition def) {
+		String raw = def.dynamicTitleArg().orElse("");
+		ResourceLocation loc = ResourceLocation.tryParse(raw);
+		if (loc == null || def.objectives().isEmpty()) {
+			return Component.literal(humanizePath(raw));
+		}
+		ObjectiveType type = def.objectives().get(0).type();
+		return resolveTargetByTypeAndId(type, loc);
 	}
 
 	public static MutableComponent formatObjectiveProgress(QuestObjective objective, int currentProgress) {
@@ -52,9 +125,11 @@ public final class QuestTextFormatter {
 			return Component.literal(objective.target());
 		}
 
-		ResourceLocation loc = objective.targetLocation();
-		ObjectiveType type = objective.type();
+		return resolveTargetByTypeAndId(objective.type(), objective.targetLocation());
+	}
 
+	private static Component resolveTargetByTypeAndId(ObjectiveType type, ResourceLocation loc) {
+		String normalizedPath = loc.getPath().replace('/', '.');
 		if (type == ObjectiveType.KILL_ENTITY || type == ObjectiveType.KILL_BOSS) {
 			Optional<EntityType<?>> entityType = BuiltInRegistries.ENTITY_TYPE.getOptional(loc);
 			if (entityType.isPresent()) {
@@ -66,20 +141,20 @@ public final class QuestTextFormatter {
 				return new ItemStack(item.get()).getHoverName();
 			}
 		} else if (type == ObjectiveType.VISIT_BIOME) {
-			String customBiomeKey = "biome.wanderers_quests." + loc.getNamespace() + "." + loc.getPath();
+			String customBiomeKey = "biome.wanderers_quests." + loc.getNamespace() + "." + normalizedPath;
 			if (I18n.exists(customBiomeKey)) {
 				return Component.translatable(customBiomeKey);
 			}
-			String biomeKey = "biome." + loc.getNamespace() + "." + loc.getPath();
+			String biomeKey = "biome." + loc.getNamespace() + "." + normalizedPath;
 			if (I18n.exists(biomeKey)) {
 				return Component.translatable(biomeKey);
 			}
 		} else if (type == ObjectiveType.VISIT_STRUCTURE) {
-			String customStructureKey = "structure.wanderers_quests." + loc.getNamespace() + "." + loc.getPath();
+			String customStructureKey = "structure.wanderers_quests." + loc.getNamespace() + "." + normalizedPath;
 			if (I18n.exists(customStructureKey)) {
 				return Component.translatable(customStructureKey);
 			}
-			String vanillaStructureKey = "structure." + loc.getNamespace() + "." + loc.getPath();
+			String vanillaStructureKey = "structure." + loc.getNamespace() + "." + normalizedPath;
 			if (I18n.exists(vanillaStructureKey)) {
 				return Component.translatable(vanillaStructureKey);
 			}
@@ -89,7 +164,7 @@ public final class QuestTextFormatter {
 	}
 
 	private static String humanizePath(String path) {
-		String clean = path.replace('/', ' ').replace('_', ' ').trim();
+		String clean = path.replace('/', ' ').replace('_', ' ').replace('-', ' ').trim();
 		if (clean.isEmpty()) {
 			return path;
 		}

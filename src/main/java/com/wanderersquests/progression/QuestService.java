@@ -1,5 +1,6 @@
 package com.wanderersquests.progression;
 
+import com.wanderersquests.WanderersQuestsMod;
 import com.wanderersquests.config.ModConfig;
 import com.wanderersquests.quest.ObjectiveType;
 import com.wanderersquests.quest.QuestDefinition;
@@ -15,6 +16,7 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
@@ -344,15 +346,53 @@ public final class QuestService {
 		notifyDataChanged(player);
 	}
 
+	public static int purgeOrphanQuests(ServerPlayer player) {
+		if (player == null) {
+			return 0;
+		}
+		PlayerQuestData data = QuestAttachments.get(player).copy();
+		int purged = data.purgeOrphanQuests(QuestManager.getInstance().getQuestsMap().keySet());
+		if (purged > 0) {
+			QuestAttachments.save(player, data);
+			WanderersQuestsMod.LOGGER.info(
+					"Purged {} orphaned quest entry(ies) from player '{}' after catalog update.",
+					purged,
+					player.getGameProfile().getName()
+			);
+			notifyDataChanged(player);
+		}
+		return purged;
+	}
+
+	public static int purgeOrphanQuestsForAll(MinecraftServer server) {
+		if (server == null) {
+			return 0;
+		}
+		int total = 0;
+		for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+			total += purgeOrphanQuests(player);
+		}
+		return total;
+	}
+
 	public static List<ResourceLocation> generateOffers(ServerPlayer player, String npcArchetype, UUID npcUuid) {
 		long gameTime = player.serverLevel().getGameTime();
 		PlayerQuestData data = QuestAttachments.get(player);
 		AdventurerRank playerRank = data.getAdventurerRank();
 		int maxOffers = Math.max(1, playerRank.getMaxOfferedQuests());
+		ModConfig config = ModConfig.get();
 
-		List<QuestDefinition> primaryTier = new ArrayList<>();
-		List<QuestDefinition> anyArchetypeTier = new ArrayList<>();
-		List<QuestDefinition> otherEligibleTier = new ArrayList<>();
+		int maxExternalSlots = config.enableExternalModQuests
+				? Math.min(maxOffers, Math.max(0, (int) Math.floor(maxOffers * config.maxExternalOfferRatio)))
+				: 0;
+
+		List<QuestDefinition> nativePrimary = new ArrayList<>();
+		List<QuestDefinition> nativeAny = new ArrayList<>();
+		List<QuestDefinition> nativeOther = new ArrayList<>();
+
+		List<QuestDefinition> externalPrimary = new ArrayList<>();
+		List<QuestDefinition> externalAny = new ArrayList<>();
+		List<QuestDefinition> externalOther = new ArrayList<>();
 
 		for (QuestDefinition def : QuestManager.getInstance().getAllQuests()) {
 			if (def.minRank() > data.getRank()) {
@@ -365,31 +405,63 @@ public final class QuestService {
 				continue;
 			}
 
+			boolean external = def.isExternalCompat();
+			if (external && maxExternalSlots <= 0) {
+				continue;
+			}
+
 			if (def.matchesNpcArchetype(npcArchetype)) {
-				primaryTier.add(def);
+				(external ? externalPrimary : nativePrimary).add(def);
 			} else if ("any".equals(def.archetype())) {
-				anyArchetypeTier.add(def);
+				(external ? externalAny : nativeAny).add(def);
 			} else {
-				otherEligibleTier.add(def);
+				(external ? externalOther : nativeOther).add(def);
 			}
 		}
 
-		if (primaryTier.isEmpty() && anyArchetypeTier.isEmpty() && otherEligibleTier.isEmpty()) {
+		boolean hasNative = !nativePrimary.isEmpty() || !nativeAny.isEmpty() || !nativeOther.isEmpty();
+		boolean hasExternal = !externalPrimary.isEmpty() || !externalAny.isEmpty() || !externalOther.isEmpty();
+		if (!hasNative && !hasExternal) {
 			return List.of();
 		}
 
-		long rotationInterval = Math.max(1, ModConfig.get().questRotationTicks);
+		long rotationInterval = Math.max(1, config.questRotationTicks);
 		long rotationWindow = gameTime / rotationInterval;
 		long seed = computeOfferSeed(npcUuid, player.getUUID(), rotationWindow);
 		RandomSource random = RandomSource.create(seed);
 
 		List<ResourceLocation> selected = new ArrayList<>(maxOffers);
-		pickWeightedFromTier(primaryTier, playerRank, random, maxOffers, selected);
-		if (selected.size() < maxOffers) {
-			pickWeightedFromTier(anyArchetypeTier, playerRank, random, maxOffers, selected);
+
+		// 1. Select up to maxExternalSlots from external dynamic quests (respecting maxExternalOfferRatio)
+		if (maxExternalSlots > 0 && hasExternal) {
+			pickWeightedFromTier(externalPrimary, playerRank, random, maxExternalSlots, selected);
+			if (selected.size() < maxExternalSlots) {
+				pickWeightedFromTier(externalAny, playerRank, random, maxExternalSlots, selected);
+			}
+			if (selected.size() < maxExternalSlots) {
+				pickWeightedFromTier(externalOther, playerRank, random, maxExternalSlots, selected);
+			}
 		}
-		if (selected.size() < maxOffers) {
-			pickWeightedFromTier(otherEligibleTier, playerRank, random, maxOffers, selected);
+
+		// 2. Fill all remaining slots with native/curated quests
+		if (selected.size() < maxOffers && hasNative) {
+			pickWeightedFromTier(nativePrimary, playerRank, random, maxOffers, selected);
+			if (selected.size() < maxOffers) {
+				pickWeightedFromTier(nativeAny, playerRank, random, maxOffers, selected);
+			}
+			if (selected.size() < maxOffers) {
+				pickWeightedFromTier(nativeOther, playerRank, random, maxOffers, selected);
+			}
+		}
+
+		// 3. Interleave deterministically using the same daily/NPC seed for natural visual variety
+		for (int i = selected.size() - 1; i > 0; i--) {
+			int j = random.nextInt(i + 1);
+			if (i != j) {
+				ResourceLocation tmp = selected.get(i);
+				selected.set(i, selected.get(j));
+				selected.set(j, tmp);
+			}
 		}
 
 		return List.copyOf(selected);

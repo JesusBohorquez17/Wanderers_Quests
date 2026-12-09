@@ -309,11 +309,7 @@ public class QuestJournalScreen extends Screen {
 					&& data.getPinnedQuestId().get().equals(active.getQuestId());
 
 			Component titleComp = optionalDef
-					.<Component>map(def -> Component.translatable(
-							"gui.wanderers_quests.card.title_with_rarity",
-							def.getColoredTitle(),
-							def.rarity().getDisplayName()
-					))
+					.<Component>map(QuestTextFormatter::formatCardTitleWithRarityAndMod)
 					.orElseGet(() -> Component.literal(active.getQuestId().toString()));
 
 			if (isPinned) {
@@ -385,8 +381,14 @@ public class QuestJournalScreen extends Screen {
 					&& mouseY >= cardY + 2 && mouseY <= cardY + ACTIVE_CARD_HEIGHT - 3) {
 				QuestDefinition def = optionalDef.get();
 				List<Component> tip = new ArrayList<>();
-				tip.add(def.getColoredTitle());
-				tip.add(def.getDescription().withStyle(ChatFormatting.GRAY));
+				Component headerTitle = QuestTextFormatter.formatQuestColoredTitle(def);
+				Optional<net.minecraft.network.chat.MutableComponent> modBadge = QuestTextFormatter.formatModSourceBadge(def);
+				if (modBadge.isPresent()) {
+					tip.add(headerTitle.copy().append(Component.literal(" ")).append(modBadge.get()));
+				} else {
+					tip.add(headerTitle);
+				}
+				tip.add(QuestTextFormatter.formatQuestDescription(def).withStyle(ChatFormatting.GRAY));
 				for (int o = 0; o < def.objectives().size(); o++) {
 					QuestObjective obj = def.objectives().get(o);
 					int cur = active.getProgress(o);
@@ -441,11 +443,7 @@ public class QuestJournalScreen extends Screen {
 			graphics.fill(rowLeft + 1, rowY + 1, rowLeft + 4, rowY + HISTORY_ROW_HEIGHT - 1, rarityColor);
 
 			Component titleComp = optionalDef
-					.<Component>map(def -> Component.translatable(
-							"gui.wanderers_quests.card.title_with_rarity",
-							def.getColoredTitle(),
-							def.rarity().getDisplayName()
-					))
+					.<Component>map(QuestTextFormatter::formatCardTitleWithRarityAndMod)
 					.orElseGet(() -> Component.literal(entry.getKey().toString()));
 
 			Component countComp = Component.translatable("gui.wanderers_quests.journal.history.times", entry.getValue())

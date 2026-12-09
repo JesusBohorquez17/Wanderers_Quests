@@ -61,6 +61,11 @@ public record SyncQuestDefinitionsPayload(List<QuestDefinition> definitions) imp
 			}
 			buf.writeBoolean(rewards.lootTable().isPresent());
 			rewards.lootTable().ifPresent(buf::writeResourceLocation);
+
+			buf.writeBoolean(def.sourceModId().isPresent());
+			def.sourceModId().ifPresent(buf::writeUtf);
+			buf.writeBoolean(def.dynamicTitleArg().isPresent());
+			def.dynamicTitleArg().ifPresent(buf::writeUtf);
 		}
 	}
 
@@ -101,6 +106,13 @@ public record SyncQuestDefinitionsPayload(List<QuestDefinition> definitions) imp
 					? Optional.of(buf.readResourceLocation())
 					: Optional.empty();
 
+			Optional<String> sourceModId = buf.readBoolean()
+					? Optional.of(buf.readUtf())
+					: Optional.empty();
+			Optional<String> dynamicTitleArg = buf.readBoolean()
+					? Optional.of(buf.readUtf())
+					: Optional.empty();
+
 			defs.add(new QuestDefinition(
 					id,
 					rarity,
@@ -109,7 +121,9 @@ public record SyncQuestDefinitionsPayload(List<QuestDefinition> definitions) imp
 					titleKey,
 					descriptionKey,
 					objectives,
-					new QuestReward(xp, reputation, items, lootTable)
+					new QuestReward(xp, reputation, items, lootTable),
+					sourceModId,
+					dynamicTitleArg
 			));
 		}
 

@@ -61,9 +61,15 @@ public final class ModNetworking {
 		// Wire QuestService automatic S2C player data sync
 		QuestService.setSyncCallback(ModNetworking::syncQuestData);
 
-		// Sync definitions & player quest data on JOIN
+		// Generate dynamic external mod quests once registries & datapacks are consolidated
+		ServerLifecycleEvents.SERVER_STARTED.register(server ->
+				QuestManager.getInstance().regenerateExternalQuests(server)
+		);
+
+		// Sync definitions & player quest data on JOIN (after safe orphan cleanup)
 		ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
 			ServerPlayer player = handler.getPlayer();
+			QuestService.purgeOrphanQuests(player);
 			syncQuestDefinitions(player);
 			if (!QuestService.refreshAllCollectObjectives(player)) {
 				syncQuestData(player);
@@ -73,9 +79,11 @@ public final class ModNetworking {
 		// Re-sync player quest data after death/respawn or dimension win return
 		ServerPlayerEvents.AFTER_RESPAWN.register((oldPlayer, newPlayer, alive) -> syncQuestData(newPlayer));
 
-		// Sync updated quest catalog to all connected players after vanilla /reload
+		// Regenerate external quests, purge orphans & sync all connected players after vanilla /reload
 		ServerLifecycleEvents.END_DATA_PACK_RELOAD.register((server, resourceManager, success) -> {
 			if (success) {
+				QuestManager.getInstance().regenerateExternalQuests(server);
+				QuestService.purgeOrphanQuestsForAll(server);
 				syncAllPlayers(server);
 			}
 		});

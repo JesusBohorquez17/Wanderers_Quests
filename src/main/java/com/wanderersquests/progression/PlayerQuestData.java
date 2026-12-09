@@ -5,10 +5,12 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.resources.ResourceLocation;
 
 import java.util.ArrayList;
+import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 public final class PlayerQuestData {
 	public static final Codec<PlayerQuestData> CODEC = RecordCodecBuilder.create(instance -> instance.group(
@@ -154,6 +156,56 @@ public final class PlayerQuestData {
 
 	public void setPinnedQuestId(Optional<ResourceLocation> pinnedQuestId) {
 		this.pinnedQuestId = pinnedQuestId == null ? Optional.empty() : pinnedQuestId;
+	}
+
+	/**
+	 * Safely removes orphaned references to quests that no longer exist in the active catalog
+	 * (for example, dynamic compat_* contracts belonging to an uninstalled external mod).
+	 * Reputation and adventurer rank are never reduced.
+	 */
+	public int purgeOrphanQuests(Set<ResourceLocation> validQuestIds) {
+		if (validQuestIds == null) {
+			return 0;
+		}
+		int purged = 0;
+
+		Iterator<ActiveQuest> activeIt = activeQuests.iterator();
+		while (activeIt.hasNext()) {
+			ActiveQuest active = activeIt.next();
+			if (!validQuestIds.contains(active.getQuestId())) {
+				activeIt.remove();
+				purged++;
+			}
+		}
+
+		Iterator<Map.Entry<ResourceLocation, Long>> cooldownIt = cooldowns.entrySet().iterator();
+		while (cooldownIt.hasNext()) {
+			if (!validQuestIds.contains(cooldownIt.next().getKey())) {
+				cooldownIt.remove();
+				purged++;
+			}
+		}
+
+		Iterator<Map.Entry<ResourceLocation, Integer>> historyIt = completedCounts.entrySet().iterator();
+		while (historyIt.hasNext()) {
+			ResourceLocation id = historyIt.next().getKey();
+			if (!validQuestIds.contains(id) && id.getPath().startsWith("compat_")) {
+				historyIt.remove();
+				purged++;
+			}
+		}
+
+		if (pinnedQuestId.isPresent()) {
+			ResourceLocation pinned = pinnedQuestId.get();
+			if (!validQuestIds.contains(pinned) || !hasActiveQuest(pinned)) {
+				pinnedQuestId = activeQuests.isEmpty()
+						? Optional.empty()
+						: Optional.of(activeQuests.get(0).getQuestId());
+				purged++;
+			}
+		}
+
+		return purged;
 	}
 
 	public void reset() {

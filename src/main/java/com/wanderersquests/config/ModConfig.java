@@ -12,6 +12,11 @@ import java.io.Writer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
 
 public final class ModConfig {
 	private static final Gson GSON = new GsonBuilder()
@@ -29,6 +34,20 @@ public final class ModConfig {
 	public int explorationCheckIntervalTicks = 40;
 	public boolean allowTurnInAtAnyNpc = true;
 	public boolean hudEnabled = true;
+
+	// Dynamic external mod compatibility (v1.2.0)
+	public boolean enableExternalModQuests = true;
+	public boolean enableExternalMobQuests = true;
+	public boolean enableExternalBiomeQuests = true;
+	public boolean enableExternalStructureQuests = true;
+	public boolean requireNaturalSpawnOrEgg = true;
+	public int maxExternalQuestsPerMod = 15;
+	public int maxTotalExternalQuests = 150;
+	public double maxExternalOfferRatio = 0.40;
+	public List<String> compatBlacklistMods = new ArrayList<>();
+	public List<String> compatBlacklistEntities = new ArrayList<>();
+	public List<String> compatBlacklistBiomes = new ArrayList<>();
+	public List<String> compatBlacklistStructures = new ArrayList<>();
 
 	public static ModConfig get() {
 		if (instance == null) {
@@ -97,5 +116,38 @@ public final class ModConfig {
 		if (Double.isNaN(rewardXpMultiplier) || Double.isInfinite(rewardXpMultiplier) || rewardXpMultiplier < 0.0) {
 			rewardXpMultiplier = 1.0;
 		}
+		if (maxExternalQuestsPerMod < 0) {
+			maxExternalQuestsPerMod = 0;
+		}
+		if (maxTotalExternalQuests < 0) {
+			maxTotalExternalQuests = 0;
+		}
+		if (Double.isNaN(maxExternalOfferRatio) || Double.isInfinite(maxExternalOfferRatio)) {
+			maxExternalOfferRatio = 0.40;
+		} else if (maxExternalOfferRatio < 0.0) {
+			maxExternalOfferRatio = 0.0;
+		} else if (maxExternalOfferRatio > 1.0) {
+			maxExternalOfferRatio = 1.0;
+		}
+		compatBlacklistMods = sanitizeStringList(compatBlacklistMods);
+		compatBlacklistEntities = sanitizeStringList(compatBlacklistEntities);
+		compatBlacklistBiomes = sanitizeStringList(compatBlacklistBiomes);
+		compatBlacklistStructures = sanitizeStringList(compatBlacklistStructures);
+	}
+
+	private static List<String> sanitizeStringList(List<String> raw) {
+		if (raw == null || raw.isEmpty()) {
+			return new ArrayList<>();
+		}
+		Set<String> cleaned = new LinkedHashSet<>();
+		for (String entry : raw) {
+			if (entry != null) {
+				String normalized = entry.trim().toLowerCase(Locale.ROOT);
+				if (!normalized.isEmpty()) {
+					cleaned.add(normalized);
+				}
+			}
+		}
+		return new ArrayList<>(cleaned);
 	}
 }

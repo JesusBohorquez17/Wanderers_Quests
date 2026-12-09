@@ -491,12 +491,8 @@ public class NpcContractScreen extends Screen {
 				graphics.renderOutline(cardLeft, cardY, cardWidth, CARD_HEIGHT, rarityRgb);
 				graphics.fill(cardLeft + 1, cardY + 1, cardLeft + 4, cardY + CARD_HEIGHT - 1, rarityRgb);
 
-				// Row 1: Title + [Rarity]
-				Component titleLine = Component.translatable(
-						"gui.wanderers_quests.card.title_with_rarity",
-						def.getColoredTitle(),
-						def.rarity().getDisplayName()
-				);
+				// Row 1: Title + [Rarity] (+ [Mod] badge for external dynamic quests)
+				Component titleLine = QuestTextFormatter.formatCardTitleWithRarityAndMod(def);
 				drawClippedComponent(graphics, titleLine, cardLeft + 8, cardY + 5, maxTextWidth, 0xFFFFFFFF);
 
 				// Row 2: Objective summary (supports single & multi-objective contracts cleanly)
@@ -539,8 +535,14 @@ public class NpcContractScreen extends Screen {
 						&& mouseX >= cardLeft + 6 && mouseX <= cardLeft + maxTextWidth
 						&& mouseY >= cardY + 2 && mouseY <= cardY + CARD_HEIGHT - 3) {
 					List<Component> tip = new ArrayList<>();
-					tip.add(def.getColoredTitle());
-					tip.add(def.getDescription().withStyle(ChatFormatting.GRAY));
+					Component headerTitle = QuestTextFormatter.formatQuestColoredTitle(def);
+					Optional<net.minecraft.network.chat.MutableComponent> modBadge = QuestTextFormatter.formatModSourceBadge(def);
+					if (modBadge.isPresent()) {
+						tip.add(headerTitle.copy().append(Component.literal(" ")).append(modBadge.get()));
+					} else {
+						tip.add(headerTitle);
+					}
+					tip.add(QuestTextFormatter.formatQuestDescription(def).withStyle(ChatFormatting.GRAY));
 					for (int o = 0; o < def.objectives().size(); o++) {
 						QuestObjective obj = def.objectives().get(o);
 						if (activeOpt.isPresent()) {

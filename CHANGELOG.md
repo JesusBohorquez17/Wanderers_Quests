@@ -2,6 +2,18 @@
 
 Todos los cambios notables de este proyecto se documentan en este archivo.
 
+## [1.2.0] — 2026-12-09
+
+### Añadido
+- **Motor de compatibilidad dinámica con mods externos (`com.wanderersquests.compat`):** generación automática 100 % en servidor (sin dependencias obligatorias de terceros) de contratos de caza de mobs hostiles (`KILL_ENTITY`), jefes (`KILL_BOSS`), exploración de biomas (`VISIT_BIOME`) y estructuras (`VISIT_STRUCTURE`) registrados por cualquier mod de Fabric o datapack instalado.
+- **Clasificación determinística y filtros de calidad (`ExternalQuestClassifier` & `CompatTags`):** descarte automático de entidades/biomas técnicos, validación de `DefaultAttributes`, `SpawnEggItem` / `MobSpawnSettings` y pertenencia a `StructureSet`, promoción por daño de ataque, IDs estables (`compat_<tipo>_<modid>_<path>`), prioridad a JSONs estáticos curados y tags vacíos extensibles (`#wanderers_quests:compat_bosses`, `#wanderers_quests:compat_blacklist`).
+- **Control de saturación y configuración (`ModConfig`):** 12 nuevas opciones retrocompatibles en `config/wanderers_quests.json` (interruptores por categoría, `requireNaturalSpawnOrEgg`, `maxExternalQuestsPerMod = 15`, `maxTotalExternalQuests = 150`, `maxExternalOfferRatio = 0.40` aplicado al tablón de 5–8 ofertas y 4 listas de exclusión `compatBlacklist*`).
+- **Resiliencia ante mods desinstalados (`PlayerQuestData.purgeOrphanQuests`):** purga segura de contratos huérfanos inexistentes al iniciar sesión o recargar el catálogo sin afectar reputación ni rango.
+- **UI con insignia de origen `[Mod]` y plantillas traducibles:** `QuestTextFormatter`, `NpcContractScreen`, `QuestJournalScreen` y `QuestHudOverlay` resuelven nombres localizados de entidades/biomas/estructuras externas y muestran `[Mod]` usando `FabricLoader`, con 100 % de paridad entre `es_es.json` y `en_us.json` (264 claves).
+- **Comandos de diagnóstico (OP nivel 2):** `/quests compat info`, `/quests compat list [mod_id]` (con autocompletado Brigadier) y desglose detallado (`base + dinámicas`) en `/quests reload`.
+
+---
+
 ## [1.1.0] — 2026-12-09
 
 ### Añadido

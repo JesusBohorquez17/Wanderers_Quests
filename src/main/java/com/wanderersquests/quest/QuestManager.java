@@ -6,9 +6,12 @@ import com.google.gson.JsonParser;
 import com.mojang.serialization.DataResult;
 import com.mojang.serialization.JsonOps;
 import com.wanderersquests.WanderersQuestsMod;
+import com.wanderersquests.compat.DynamicModQuestGenerator;
+import com.wanderersquests.config.ModConfig;
 import net.fabricmc.fabric.api.resource.ResourceManagerHelper;
 import net.fabricmc.fabric.api.resource.SimpleSynchronousResourceReloadListener;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.packs.PackType;
 import net.minecraft.server.packs.resources.Resource;
 import net.minecraft.server.packs.resources.ResourceManager;
@@ -27,7 +30,10 @@ public final class QuestManager implements SimpleSynchronousResourceReloadListen
 	private static final ResourceLocation RELOAD_LISTENER_ID = WanderersQuestsMod.id("quests");
 	private static final String QUESTS_DIRECTORY = "quests";
 
+	private volatile Map<ResourceLocation, QuestDefinition> staticQuests = Collections.emptyMap();
 	private volatile Map<ResourceLocation, QuestDefinition> quests = Collections.emptyMap();
+	private volatile DynamicModQuestGenerator.GenerationReport lastCompatReport =
+			DynamicModQuestGenerator.GenerationReport.empty(true);
 
 	private QuestManager() {
 	}
@@ -82,9 +88,48 @@ public final class QuestManager implements SimpleSynchronousResourceReloadListen
 			}
 		}
 
-		this.quests = Collections.unmodifiableMap(loaded);
-		WanderersQuestsMod.LOGGER.info("Loaded {} quest definitions.", this.quests.size());
+		this.staticQuests = Collections.unmodifiableMap(loaded);
+		this.quests = this.staticQuests;
+		this.lastCompatReport = DynamicModQuestGenerator.GenerationReport.empty(ModConfig.get().enableExternalModQuests);
+		WanderersQuestsMod.LOGGER.info("Loaded {} static quest definitions.", this.staticQuests.size());
+		return this.staticQuests.size();
+	}
+
+	public int regenerateExternalQuests(MinecraftServer server) {
+		ModConfig config = ModConfig.get();
+		DynamicModQuestGenerator.GenerationReport report =
+				DynamicModQuestGenerator.generate(server, this.staticQuests.values(), config);
+
+		Map<ResourceLocation, QuestDefinition> combined = new LinkedHashMap<>(this.staticQuests);
+		for (QuestDefinition dynamicDef : report.quests()) {
+			combined.putIfAbsent(dynamicDef.id(), dynamicDef);
+		}
+
+		this.quests = Collections.unmodifiableMap(combined);
+		this.lastCompatReport = report;
+		WanderersQuestsMod.LOGGER.info(
+				"Quest catalog ready: {} static + {} dynamic external quests ({} external mods detected).",
+				this.staticQuests.size(),
+				report.quests().size(),
+				report.detectedModsCount()
+		);
 		return this.quests.size();
+	}
+
+	public int getStaticQuestCount() {
+		return staticQuests.size();
+	}
+
+	public int getDynamicQuestCount() {
+		return lastCompatReport.quests().size();
+	}
+
+	public List<QuestDefinition> getDynamicQuests() {
+		return lastCompatReport.quests();
+	}
+
+	public DynamicModQuestGenerator.GenerationReport getLastCompatReport() {
+		return lastCompatReport;
 	}
 
 	public Optional<QuestDefinition> getQuest(ResourceLocation questId) {
