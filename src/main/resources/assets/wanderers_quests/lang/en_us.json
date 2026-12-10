@@ -159,6 +159,7 @@
 
 	"command.wanderers_quests.reload.success": "Config and quest catalog reloaded: %s quests loaded.",
 	"command.wanderers_quests.reload.success_detailed": "Config and quest catalog reloaded: %s base + %s dynamic quests (%s total).",
+	"command.wanderers_quests.refresh.success": "Refreshed the contract boards for all Guild contractors.",
 	"command.wanderers_quests.compat.info.header": "=== Dynamic External Mod Compatibility ===",
 	"command.wanderers_quests.compat.info.enabled": "Status: Enabled",
 	"command.wanderers_quests.compat.info.disabled": "Status: Disabled (enableExternalModQuests = false)",

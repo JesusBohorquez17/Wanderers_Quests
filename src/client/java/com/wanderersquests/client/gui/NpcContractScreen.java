@@ -38,7 +38,7 @@ public class NpcContractScreen extends Screen {
 	private static final int SCROLLBAR_WIDTH = 6;
 	private static final int MIN_THUMB_HEIGHT = 20;
 
-	private final OpenNpcScreenPayload payload;
+	private OpenNpcScreenPayload payload;
 	private int panelLeft;
 	private int panelTop;
 	private int panelWidth;
@@ -68,6 +68,20 @@ public class NpcContractScreen extends Screen {
 	public NpcContractScreen(OpenNpcScreenPayload payload) {
 		super(payload.npcName());
 		this.payload = payload;
+	}
+
+	public int getNpcEntityId() {
+		return this.payload.npcEntityId();
+	}
+
+	public void updatePayload(OpenNpcScreenPayload newPayload) {
+		if (newPayload == null) {
+			return;
+		}
+		this.payload = newPayload;
+		rebuildDisplayedList();
+		recomputeScrollMetrics();
+		this.rebuildWidgets();
 	}
 
 	public void refreshFromCache() {
@@ -199,6 +213,7 @@ public class NpcContractScreen extends Screen {
 
 	private void rebuildDisplayedList() {
 		PlayerQuestData playerData = ClientQuestCache.getPlayerData();
+		long gameTime = Minecraft.getInstance().level != null ? Minecraft.getInstance().level.getGameTime() : 0L;
 		boolean allowAny = ModConfig.get().allowTurnInAtAnyNpc;
 		Set<ResourceLocation> ordered = new LinkedHashSet<>();
 
@@ -212,7 +227,13 @@ public class NpcContractScreen extends Screen {
 			}
 		}
 
-		ordered.addAll(payload.offeredQuestIds());
+		for (ResourceLocation offeredId : payload.offeredQuestIds()) {
+			// Never render non-active quests that are currently on cooldown
+			if (!playerData.hasActiveQuest(offeredId) && playerData.isOnCooldown(offeredId, gameTime)) {
+				continue;
+			}
+			ordered.add(offeredId);
+		}
 		this.displayedQuestIds = List.copyOf(ordered);
 	}
 

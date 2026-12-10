@@ -26,9 +26,15 @@ public class WanderersQuestsClient implements ClientModInitializer {
 		QuestJournalItem.setClientOpenScreenHandler(WanderersQuestsClient::openQuestJournalScreen);
 		KeyBindings.register(WanderersQuestsClient::openQuestJournalScreen);
 
-		ClientQuestCache.setOpenNpcScreenHandler(payload ->
-				Minecraft.getInstance().setScreen(new NpcContractScreen(payload))
-		);
+		ClientQuestCache.setOpenNpcScreenHandler(payload -> {
+			Minecraft client = Minecraft.getInstance();
+			if (client.screen instanceof NpcContractScreen openScreen
+					&& openScreen.getNpcEntityId() == payload.npcEntityId()) {
+				openScreen.updatePayload(payload);
+			} else {
+				client.setScreen(new NpcContractScreen(payload));
+			}
+		});
 
 		QuestHudOverlay.register();
 		registerClientNetworking();

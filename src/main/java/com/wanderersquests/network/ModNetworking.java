@@ -62,9 +62,13 @@ public final class ModNetworking {
 		QuestService.setSyncCallback(ModNetworking::syncQuestData);
 
 		// Generate dynamic external mod quests once registries & datapacks are consolidated
-		ServerLifecycleEvents.SERVER_STARTED.register(server ->
-				QuestManager.getInstance().regenerateExternalQuests(server)
-		);
+		ServerLifecycleEvents.SERVER_STARTED.register(server -> {
+			QuestService.clearOfferBoardCache();
+			QuestManager.getInstance().regenerateExternalQuests(server);
+		});
+
+		// Clear in-memory NPC offer board cache on server shutdown
+		ServerLifecycleEvents.SERVER_STOPPING.register(server -> QuestService.clearOfferBoardCache());
 
 		// Sync definitions & player quest data on JOIN (after safe orphan cleanup)
 		ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
@@ -135,6 +139,7 @@ public final class ModNetworking {
 		if (server == null) {
 			return;
 		}
+		QuestService.clearOfferBoardCache();
 		for (ServerPlayer player : server.getPlayerList().getPlayers()) {
 			syncQuestDefinitions(player);
 			if (!QuestService.refreshAllCollectObjectives(player)) {
@@ -157,6 +162,9 @@ public final class ModNetworking {
 			boolean requiresNpc = action == QuestActionPayload.Action.ACCEPT
 					|| action == QuestActionPayload.Action.TURN_IN;
 
+			Entity validatedNpcEntity = null;
+			String validatedNpcArchetype = null;
+
 			if (requiresNpc || npcEntityId >= 0) {
 				if (npcEntityId < 0) {
 					player.sendSystemMessage(Component.translatable("quest.wanderers_quests.error.npc_invalid")
@@ -177,11 +185,12 @@ public final class ModNetworking {
 					return;
 				}
 
-				String npcArchetype = npcArchetypeResolver.apply(npcEntity);
+				validatedNpcEntity = npcEntity;
+				validatedNpcArchetype = npcArchetypeResolver.apply(npcEntity);
 
 				// For ACCEPT, also verify the quest is currently among the NPC's valid offers for this player
 				if (action == QuestActionPayload.Action.ACCEPT) {
-					List<ResourceLocation> validOffers = QuestService.generateOffers(player, npcArchetype, npcEntity.getUUID());
+					List<ResourceLocation> validOffers = QuestService.generateOffers(player, validatedNpcArchetype, npcEntity.getUUID());
 					if (!validOffers.contains(questId)) {
 						player.sendSystemMessage(Component.translatable("quest.wanderers_quests.error.offer_unavailable")
 								.withStyle(ChatFormatting.RED));
@@ -189,7 +198,7 @@ public final class ModNetworking {
 					}
 				} else if (action == QuestActionPayload.Action.TURN_IN && !ModConfig.get().allowTurnInAtAnyNpc) {
 					Optional<QuestDefinition> def = QuestManager.getInstance().getQuest(questId);
-					if (def.isPresent() && !def.get().matchesNpcArchetype(npcArchetype)) {
+					if (def.isPresent() && !def.get().matchesNpcArchetype(validatedNpcArchetype)) {
 						player.sendSystemMessage(Component.translatable("quest.wanderers_quests.error.wrong_npc_archetype")
 								.withStyle(ChatFormatting.RED));
 						return;
@@ -199,7 +208,12 @@ public final class ModNetworking {
 
 			QuestService.ActionResult result = switch (action) {
 				case ACCEPT -> QuestService.acceptQuest(player, questId);
-				case TURN_IN -> QuestService.turnInQuest(player, questId);
+				case TURN_IN -> QuestService.turnInQuest(
+						player,
+						questId,
+						validatedNpcEntity != null ? validatedNpcEntity.getUUID() : null,
+						validatedNpcArchetype
+				);
 				case ABANDON -> QuestService.abandonQuest(player, questId);
 				case PIN -> QuestService.toggleOrPinQuest(player, questId);
 			};
@@ -209,6 +223,21 @@ public final class ModNetworking {
 			} else if (action != QuestActionPayload.Action.TURN_IN) {
 				// TURN_IN already dispatches its completion chat message inside QuestService
 				player.sendSystemMessage(result.message());
+			} else if (validatedNpcEntity != null && validatedNpcEntity.isAlive()) {
+				// Immediately recalculate offers for this NPC (with the new cooldown & turn-in nonce)
+				// and refresh the player's open NpcContractScreen without requiring close/reopen.
+				List<ResourceLocation> refreshedOffers = QuestService.generateOffers(
+						player,
+						validatedNpcArchetype,
+						validatedNpcEntity.getUUID()
+				);
+				sendOpenNpcScreen(
+						player,
+						validatedNpcEntity.getId(),
+						validatedNpcArchetype,
+						validatedNpcEntity.getDisplayName(),
+						refreshedOffers
+				);
 			}
 		});
 	}

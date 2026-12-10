@@ -19,7 +19,8 @@ public final class PlayerQuestData {
 			ActiveQuest.CODEC.listOf().optionalFieldOf("active_quests", List.of()).forGetter(PlayerQuestData::getActiveQuests),
 			Codec.unboundedMap(ResourceLocation.CODEC, Codec.INT).optionalFieldOf("completed_counts", Map.of()).forGetter(PlayerQuestData::getCompletedCounts),
 			Codec.unboundedMap(ResourceLocation.CODEC, Codec.LONG).optionalFieldOf("cooldowns", Map.of()).forGetter(PlayerQuestData::getCooldowns),
-			ResourceLocation.CODEC.optionalFieldOf("pinned_quest_id").forGetter(PlayerQuestData::getPinnedQuestId)
+			ResourceLocation.CODEC.optionalFieldOf("pinned_quest_id").forGetter(PlayerQuestData::getPinnedQuestId),
+			Codec.INT.optionalFieldOf("offer_rotation_nonce", 0).forGetter(PlayerQuestData::getOfferRotationNonce)
 	).apply(instance, PlayerQuestData::new));
 
 	private int reputation;
@@ -28,9 +29,10 @@ public final class PlayerQuestData {
 	private final Map<ResourceLocation, Integer> completedCounts;
 	private final Map<ResourceLocation, Long> cooldowns;
 	private Optional<ResourceLocation> pinnedQuestId;
+	private int offerRotationNonce;
 
 	public PlayerQuestData() {
-		this(0, 1, List.of(), Map.of(), Map.of(), Optional.empty());
+		this(0, 1, List.of(), Map.of(), Map.of(), Optional.empty(), 0);
 	}
 
 	public PlayerQuestData(
@@ -40,6 +42,18 @@ public final class PlayerQuestData {
 			Map<ResourceLocation, Integer> completedCounts,
 			Map<ResourceLocation, Long> cooldowns,
 			Optional<ResourceLocation> pinnedQuestId
+	) {
+		this(reputation, rank, activeQuests, completedCounts, cooldowns, pinnedQuestId, 0);
+	}
+
+	public PlayerQuestData(
+			int reputation,
+			int rank,
+			List<ActiveQuest> activeQuests,
+			Map<ResourceLocation, Integer> completedCounts,
+			Map<ResourceLocation, Long> cooldowns,
+			Optional<ResourceLocation> pinnedQuestId,
+			int offerRotationNonce
 	) {
 		this.reputation = Math.max(0, reputation);
 		this.rank = AdventurerRank.fromReputation(this.reputation).getLevel();
@@ -52,6 +66,7 @@ public final class PlayerQuestData {
 		this.completedCounts = completedCounts == null ? new LinkedHashMap<>() : new LinkedHashMap<>(completedCounts);
 		this.cooldowns = cooldowns == null ? new LinkedHashMap<>() : new LinkedHashMap<>(cooldowns);
 		this.pinnedQuestId = pinnedQuestId == null ? Optional.empty() : pinnedQuestId;
+		this.offerRotationNonce = Math.max(0, offerRotationNonce);
 	}
 
 	public int getReputation() {
@@ -158,6 +173,14 @@ public final class PlayerQuestData {
 		this.pinnedQuestId = pinnedQuestId == null ? Optional.empty() : pinnedQuestId;
 	}
 
+	public int getOfferRotationNonce() {
+		return offerRotationNonce;
+	}
+
+	public void incrementOfferRotationNonce() {
+		this.offerRotationNonce++;
+	}
+
 	/**
 	 * Safely removes orphaned references to quests that no longer exist in the active catalog
 	 * (for example, dynamic compat_* contracts belonging to an uninstalled external mod).
@@ -215,6 +238,7 @@ public final class PlayerQuestData {
 		this.completedCounts.clear();
 		this.cooldowns.clear();
 		this.pinnedQuestId = Optional.empty();
+		this.offerRotationNonce = 0;
 	}
 
 	public PlayerQuestData copy() {
@@ -224,7 +248,8 @@ public final class PlayerQuestData {
 				activeQuests,
 				completedCounts,
 				cooldowns,
-				pinnedQuestId
+				pinnedQuestId,
+				offerRotationNonce
 		);
 	}
 }

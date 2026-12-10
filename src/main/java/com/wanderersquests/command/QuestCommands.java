@@ -105,6 +105,10 @@ public final class QuestCommands {
 						.requires(source -> source.hasPermission(2))
 						.executes(ctx -> executeReload(ctx.getSource()))
 				)
+				.then(Commands.literal("refresh")
+						.requires(source -> source.hasPermission(2))
+						.executes(ctx -> executeRefresh(ctx.getSource()))
+				)
 				.then(Commands.literal("rank")
 						.requires(source -> source.hasPermission(2))
 						.then(Commands.literal("set")
@@ -293,6 +297,7 @@ public final class QuestCommands {
 		int totalCount = manager.regenerateExternalQuests(source.getServer());
 		int staticCount = manager.getStaticQuestCount();
 		int dynamicCount = manager.getDynamicQuestCount();
+		QuestService.forceRefreshAllBoards();
 		QuestService.purgeOrphanQuestsForAll(source.getServer());
 		ModNetworking.syncAllPlayers(source.getServer());
 		source.sendSuccess(() -> Component.translatable(
@@ -302,6 +307,13 @@ public final class QuestCommands {
 				totalCount
 		).withStyle(ChatFormatting.GREEN), true);
 		return totalCount;
+	}
+
+	private static int executeRefresh(CommandSourceStack source) {
+		QuestService.forceRefreshAllBoards();
+		source.sendSuccess(() -> Component.translatable("command.wanderers_quests.refresh.success")
+				.withStyle(ChatFormatting.GREEN), true);
+		return 1;
 	}
 
 	private static int executeCompatInfo(CommandSourceStack source) {

@@ -31,18 +31,47 @@ import net.minecraft.world.level.storage.loot.LootTable;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParamSets;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
 
+import org.jetbrains.annotations.Nullable;
+
 import java.util.ArrayList;
 import java.util.EnumMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
 
 public final class QuestService {
+	private static final Map<UUID, Map<UUID, CachedOfferBoard>> OFFER_BOARD_CACHE = new ConcurrentHashMap<>();
+	private static int boardRefreshNonce = 0;
+
 	private static Consumer<ServerPlayer> syncCallback = player -> {
 	};
+
+	private static final class CachedOfferBoard {
+		private final long rotationWindow;
+		private final String npcArchetype;
+		private final List<ResourceLocation> offers;
+
+		private CachedOfferBoard(long rotationWindow, String npcArchetype, List<ResourceLocation> offers) {
+			this.rotationWindow = rotationWindow;
+			this.npcArchetype = npcArchetype == null ? "explorer" : npcArchetype;
+			this.offers = new ArrayList<>(offers);
+		}
+	}
+
+	public static void clearOfferBoardCache() {
+		OFFER_BOARD_CACHE.clear();
+	}
+
+	public static void forceRefreshAllBoards() {
+		OFFER_BOARD_CACHE.clear();
+		boardRefreshNonce++;
+	}
 
 	private QuestService() {
 	}
@@ -143,6 +172,15 @@ public final class QuestService {
 	}
 
 	public static ActionResult turnInQuest(ServerPlayer player, ResourceLocation questId) {
+		return turnInQuest(player, questId, null, null);
+	}
+
+	public static ActionResult turnInQuest(
+			ServerPlayer player,
+			ResourceLocation questId,
+			@Nullable UUID npcUuid,
+			@Nullable String npcArchetype
+	) {
 		Optional<QuestDefinition> optionalDef = QuestManager.getInstance().getQuest(questId);
 		if (optionalDef.isEmpty()) {
 			return new ActionResult(false, Component.translatable("quest.wanderers_quests.error.not_found", questId.toString())
@@ -186,7 +224,11 @@ public final class QuestService {
 			}
 		}
 
-		return finalizeCompletionAndGrantRewards(player, data, def);
+		ActionResult result = finalizeCompletionAndGrantRewards(player, data, def);
+		if (result.success()) {
+			replaceCompletedOfferAcrossAllPlayerBoards(player, questId);
+		}
+		return result;
 	}
 
 	public static ActionResult completeQuestCommand(ServerPlayer player, ResourceLocation questId) {
@@ -222,6 +264,13 @@ public final class QuestService {
 		data.incrementCompletedCount(def.id());
 
 		ModConfig config = ModConfig.get();
+		long gameTime = player.serverLevel().getGameTime();
+		long completionCooldownTicks = config.completionCooldownTicks > 0
+				? config.completionCooldownTicks
+				: Math.max(24000L, config.questRotationTicks);
+		data.getCooldowns().put(def.id(), gameTime + completionCooldownTicks);
+		data.incrementOfferRotationNonce();
+
 		int finalXp = Math.max(0, (int) Math.round(def.rewards().xp() * config.rewardXpMultiplier));
 		int finalRep = Math.max(0, (int) Math.round(def.rewards().reputation() * config.reputationMultiplier));
 
@@ -342,6 +391,7 @@ public final class QuestService {
 	public static void resetPlayer(ServerPlayer player) {
 		PlayerQuestData data = QuestAttachments.get(player).copy();
 		data.reset();
+		OFFER_BOARD_CACHE.remove(player.getUUID());
 		QuestAttachments.save(player, data);
 		notifyDataChanged(player);
 	}
@@ -381,21 +431,264 @@ public final class QuestService {
 		AdventurerRank playerRank = data.getAdventurerRank();
 		int maxOffers = Math.max(1, playerRank.getMaxOfferedQuests());
 		ModConfig config = ModConfig.get();
+		long rotationWindow = computeRotationWindow(player.serverLevel(), config);
+		int maxExternalSlots = computeMaxExternalSlots(maxOffers, config);
 
-		int maxExternalSlots = config.enableExternalModQuests
-				? Math.min(maxOffers, Math.max(0, (int) Math.floor(maxOffers * config.maxExternalOfferRatio)))
-				: 0;
+		if (npcUuid == null) {
+			return generateFreshOfferList(player, data, playerRank, npcArchetype, null, rotationWindow, maxOffers, maxExternalSlots, gameTime, config);
+		}
 
-		List<QuestDefinition> nativePrimary = new ArrayList<>();
-		List<QuestDefinition> nativeAny = new ArrayList<>();
-		List<QuestDefinition> nativeOther = new ArrayList<>();
+		Map<UUID, CachedOfferBoard> playerBoards = OFFER_BOARD_CACHE.computeIfAbsent(player.getUUID(), k -> new ConcurrentHashMap<>());
+		CachedOfferBoard cached = playerBoards.get(npcUuid);
 
-		List<QuestDefinition> externalPrimary = new ArrayList<>();
-		List<QuestDefinition> externalAny = new ArrayList<>();
-		List<QuestDefinition> externalOther = new ArrayList<>();
+		if (cached == null || cached.rotationWindow != rotationWindow) {
+			List<ResourceLocation> fresh = generateFreshOfferList(
+					player, data, playerRank, npcArchetype, npcUuid, rotationWindow, maxOffers, maxExternalSlots, gameTime, config
+			);
+			cached = new CachedOfferBoard(rotationWindow, npcArchetype, fresh);
+			playerBoards.put(npcUuid, cached);
+			return List.copyOf(cached.offers);
+		}
 
+		// 1. Auto-clean entries whose definition no longer exists (uninstalled mod) OR that are now on cooldown,
+		// replacing ONLY that specific index while keeping all other daily offers intact.
+		int replacementSalt = 0;
+		for (int idx = 0; idx < cached.offers.size(); idx++) {
+			ResourceLocation existingId = cached.offers.get(idx);
+			boolean missingDefinition = QuestManager.getInstance().getQuest(existingId).isEmpty();
+			boolean onCooldown = data.isOnCooldown(existingId, gameTime);
+			if (missingDefinition || onCooldown) {
+				Set<ResourceLocation> excluded = new HashSet<>(cached.offers);
+				int currentExternalCount = countExternalOffersExcludingIndex(cached.offers, idx);
+				Optional<ResourceLocation> replacement = pickSingleReplacementOffer(
+						data,
+						playerRank,
+						npcArchetype,
+						npcUuid,
+						player.getUUID(),
+						rotationWindow,
+						data.getOfferRotationNonce(),
+						idx + (++replacementSalt) * 31,
+						excluded,
+						currentExternalCount,
+						maxExternalSlots,
+						gameTime,
+						config
+				);
+				if (replacement.isPresent()) {
+					cached.offers.set(idx, replacement.get());
+				} else {
+					cached.offers.remove(idx);
+					idx--;
+				}
+			}
+		}
+
+		// 2. If the player ranked up and unlocked additional offer slots, keep existing offers and append only missing slots
+		if (cached.offers.size() < maxOffers) {
+			Set<ResourceLocation> excluded = new HashSet<>(cached.offers);
+			int currentExternalCount = countExternalOffersExcludingIndex(cached.offers, -1);
+			int extraSlot = 0;
+			while (cached.offers.size() < maxOffers) {
+				Optional<ResourceLocation> added = pickSingleReplacementOffer(
+						data,
+						playerRank,
+						npcArchetype,
+						npcUuid,
+						player.getUUID(),
+						rotationWindow,
+						0,
+						1000 + cached.offers.size() + (++extraSlot) * 17,
+						excluded,
+						currentExternalCount,
+						maxExternalSlots,
+						gameTime,
+						config
+				);
+				if (added.isEmpty()) {
+					break;
+				}
+				ResourceLocation nextId = added.get();
+				cached.offers.add(nextId);
+				excluded.add(nextId);
+				if (isExternalQuest(nextId)) {
+					currentExternalCount++;
+				}
+			}
+		}
+
+		return List.copyOf(cached.offers);
+	}
+
+	private static void replaceCompletedOfferAcrossAllPlayerBoards(
+			ServerPlayer player,
+			ResourceLocation completedQuestId
+	) {
+		Map<UUID, CachedOfferBoard> playerBoards = OFFER_BOARD_CACHE.get(player.getUUID());
+		if (playerBoards == null || playerBoards.isEmpty()) {
+			return;
+		}
+
+		ModConfig config = ModConfig.get();
+		long gameTime = player.serverLevel().getGameTime();
+		long rotationWindow = computeRotationWindow(player.serverLevel(), config);
+
+		PlayerQuestData updatedData = QuestAttachments.get(player);
+		AdventurerRank playerRank = updatedData.getAdventurerRank();
+		int maxOffers = Math.max(1, playerRank.getMaxOfferedQuests());
+		int maxExternalSlots = computeMaxExternalSlots(maxOffers, config);
+
+		for (Map.Entry<UUID, CachedOfferBoard> entry : playerBoards.entrySet()) {
+			UUID boardNpcUuid = entry.getKey();
+			CachedOfferBoard board = entry.getValue();
+			if (board == null || board.rotationWindow != rotationWindow) {
+				continue;
+			}
+
+			int idx = board.offers.indexOf(completedQuestId);
+			if (idx < 0) {
+				// Completed quest was not in this NPC's board for today -> leave offers untouched
+				continue;
+			}
+
+			Set<ResourceLocation> excluded = new HashSet<>(board.offers);
+			excluded.add(completedQuestId);
+			int currentExternalCount = countExternalOffersExcludingIndex(board.offers, idx);
+
+			Optional<ResourceLocation> replacement = pickSingleReplacementOffer(
+					updatedData,
+					playerRank,
+					board.npcArchetype,
+					boardNpcUuid,
+					player.getUUID(),
+					rotationWindow,
+					updatedData.getOfferRotationNonce(),
+					idx,
+					excluded,
+					currentExternalCount,
+					maxExternalSlots,
+					gameTime,
+					config
+			);
+
+			if (replacement.isPresent()) {
+				board.offers.set(idx, replacement.get());
+			} else {
+				board.offers.remove(idx);
+			}
+		}
+	}
+
+	private static List<ResourceLocation> generateFreshOfferList(
+			ServerPlayer player,
+			PlayerQuestData data,
+			AdventurerRank playerRank,
+			@Nullable String npcArchetype,
+			@Nullable UUID npcUuid,
+			long rotationWindow,
+			int maxOffers,
+			int maxExternalSlots,
+			long gameTime,
+			ModConfig config
+	) {
+		OfferPool basePool = new OfferPool();
+		OfferPool dynamicPool = new OfferPool();
+		populateOfferPools(data, npcArchetype, Set.of(), maxExternalSlots > 0, gameTime, basePool, dynamicPool);
+
+		if (!basePool.hasAny() && !dynamicPool.hasAny()) {
+			return List.of();
+		}
+
+		long seed = computeBaseOfferSeed(npcUuid, player.getUUID(), rotationWindow);
+		RandomSource random = RandomSource.create(seed);
+
+		List<ResourceLocation> selected = new ArrayList<>(maxOffers);
+		Set<ResourceLocation> selectedSet = new HashSet<>(maxOffers * 2);
+		int dynamicSelectedCount = 0;
+
+		while (selected.size() < maxOffers) {
+			boolean baseAvailable = basePool.hasAny();
+			boolean dynamicAvailable = config.enableExternalModQuests
+					&& dynamicSelectedCount < maxExternalSlots
+					&& dynamicPool.hasAny();
+
+			if (!baseAvailable && !dynamicAvailable) {
+				break;
+			}
+
+			boolean useDynamic = (baseAvailable && dynamicAvailable)
+					? random.nextBoolean()
+					: dynamicAvailable;
+
+			OfferPool chosenPool = useDynamic ? dynamicPool : basePool;
+			QuestDefinition chosen = chosenPool.pollWeighted(playerRank, random);
+			if (chosen == null) {
+				break;
+			}
+
+			if (selectedSet.add(chosen.id())) {
+				selected.add(chosen.id());
+				if (useDynamic) {
+					dynamicSelectedCount++;
+				}
+			}
+		}
+
+		return List.copyOf(selected);
+	}
+
+	private static Optional<ResourceLocation> pickSingleReplacementOffer(
+			PlayerQuestData data,
+			AdventurerRank playerRank,
+			@Nullable String npcArchetype,
+			UUID npcUuid,
+			UUID playerUuid,
+			long rotationWindow,
+			int turnInNonce,
+			int slotSalt,
+			Set<ResourceLocation> excludedQuestIds,
+			int currentExternalCount,
+			int maxExternalSlots,
+			long gameTime,
+			ModConfig config
+	) {
+		boolean canPickDynamic = config.enableExternalModQuests && currentExternalCount < maxExternalSlots;
+		OfferPool basePool = new OfferPool();
+		OfferPool dynamicPool = new OfferPool();
+		populateOfferPools(data, npcArchetype, excludedQuestIds, canPickDynamic, gameTime, basePool, dynamicPool);
+
+		boolean baseAvailable = basePool.hasAny();
+		boolean dynamicAvailable = canPickDynamic && dynamicPool.hasAny();
+		if (!baseAvailable && !dynamicAvailable) {
+			return Optional.empty();
+		}
+
+		long seed = computeReplacementSeed(npcUuid, playerUuid, rotationWindow, turnInNonce, slotSalt);
+		RandomSource random = RandomSource.create(seed);
+
+		boolean useDynamic = (baseAvailable && dynamicAvailable)
+				? random.nextBoolean()
+				: dynamicAvailable;
+
+		OfferPool chosenPool = useDynamic ? dynamicPool : basePool;
+		QuestDefinition chosen = chosenPool.pollWeighted(playerRank, random);
+		return Optional.ofNullable(chosen).map(QuestDefinition::id);
+	}
+
+	private static void populateOfferPools(
+			PlayerQuestData data,
+			@Nullable String npcArchetype,
+			Set<ResourceLocation> excludedQuestIds,
+			boolean includeExternal,
+			long gameTime,
+			OfferPool basePool,
+			OfferPool dynamicPool
+	) {
 		for (QuestDefinition def : QuestManager.getInstance().getAllQuests()) {
 			if (def.minRank() > data.getRank()) {
+				continue;
+			}
+			if (excludedQuestIds.contains(def.id())) {
 				continue;
 			}
 			if (data.hasActiveQuest(def.id())) {
@@ -406,85 +699,99 @@ public final class QuestService {
 			}
 
 			boolean external = def.isExternalCompat();
-			if (external && maxExternalSlots <= 0) {
+			if (external && !includeExternal) {
 				continue;
 			}
 
+			OfferPool targetPool = external ? dynamicPool : basePool;
 			if (def.matchesNpcArchetype(npcArchetype)) {
-				(external ? externalPrimary : nativePrimary).add(def);
+				targetPool.addPrimary(def);
 			} else if ("any".equals(def.archetype())) {
-				(external ? externalAny : nativeAny).add(def);
+				targetPool.addAny(def);
 			} else {
-				(external ? externalOther : nativeOther).add(def);
+				targetPool.addOther(def);
 			}
 		}
-
-		boolean hasNative = !nativePrimary.isEmpty() || !nativeAny.isEmpty() || !nativeOther.isEmpty();
-		boolean hasExternal = !externalPrimary.isEmpty() || !externalAny.isEmpty() || !externalOther.isEmpty();
-		if (!hasNative && !hasExternal) {
-			return List.of();
-		}
-
-		long rotationInterval = Math.max(1, config.questRotationTicks);
-		long rotationWindow = gameTime / rotationInterval;
-		long seed = computeOfferSeed(npcUuid, player.getUUID(), rotationWindow);
-		RandomSource random = RandomSource.create(seed);
-
-		List<ResourceLocation> selected = new ArrayList<>(maxOffers);
-
-		// 1. Select up to maxExternalSlots from external dynamic quests (respecting maxExternalOfferRatio)
-		if (maxExternalSlots > 0 && hasExternal) {
-			pickWeightedFromTier(externalPrimary, playerRank, random, maxExternalSlots, selected);
-			if (selected.size() < maxExternalSlots) {
-				pickWeightedFromTier(externalAny, playerRank, random, maxExternalSlots, selected);
-			}
-			if (selected.size() < maxExternalSlots) {
-				pickWeightedFromTier(externalOther, playerRank, random, maxExternalSlots, selected);
-			}
-		}
-
-		// 2. Fill all remaining slots with native/curated quests
-		if (selected.size() < maxOffers && hasNative) {
-			pickWeightedFromTier(nativePrimary, playerRank, random, maxOffers, selected);
-			if (selected.size() < maxOffers) {
-				pickWeightedFromTier(nativeAny, playerRank, random, maxOffers, selected);
-			}
-			if (selected.size() < maxOffers) {
-				pickWeightedFromTier(nativeOther, playerRank, random, maxOffers, selected);
-			}
-		}
-
-		// 3. Interleave deterministically using the same daily/NPC seed for natural visual variety
-		for (int i = selected.size() - 1; i > 0; i--) {
-			int j = random.nextInt(i + 1);
-			if (i != j) {
-				ResourceLocation tmp = selected.get(i);
-				selected.set(i, selected.get(j));
-				selected.set(j, tmp);
-			}
-		}
-
-		return List.copyOf(selected);
 	}
 
-	private static void pickWeightedFromTier(
-			List<QuestDefinition> tierCandidates,
-			AdventurerRank playerRank,
-			RandomSource random,
-			int maxOffers,
-			List<ResourceLocation> selected
-	) {
-		if (tierCandidates.isEmpty() || selected.size() >= maxOffers) {
-			return;
+	private static int computeMaxExternalSlots(int maxOffers, ModConfig config) {
+		if (!config.enableExternalModQuests) {
+			return 0;
+		}
+		return Math.min(maxOffers, Math.max(0, (int) Math.floor(maxOffers * config.maxExternalOfferRatio)));
+	}
+
+	private static int countExternalOffersExcludingIndex(List<ResourceLocation> offers, int excludedIndex) {
+		int count = 0;
+		for (int i = 0; i < offers.size(); i++) {
+			if (i == excludedIndex) {
+				continue;
+			}
+			if (isExternalQuest(offers.get(i))) {
+				count++;
+			}
+		}
+		return count;
+	}
+
+	private static boolean isExternalQuest(ResourceLocation questId) {
+		return QuestManager.getInstance().getQuest(questId)
+				.map(QuestDefinition::isExternalCompat)
+				.orElse(false);
+	}
+
+	private static final class OfferPool {
+		private final TierBucket primary = new TierBucket();
+		private final TierBucket any = new TierBucket();
+		private final TierBucket other = new TierBucket();
+
+		private void addPrimary(QuestDefinition def) {
+			primary.add(def);
 		}
 
-		List<QuestDefinition> remaining = new ArrayList<>(tierCandidates);
-		Map<QuestRarity, List<QuestDefinition>> byRarity = new EnumMap<>(QuestRarity.class);
-		for (QuestDefinition def : remaining) {
+		private void addAny(QuestDefinition def) {
+			any.add(def);
+		}
+
+		private void addOther(QuestDefinition def) {
+			other.add(def);
+		}
+
+		private boolean hasAny() {
+			return !primary.isEmpty() || !any.isEmpty() || !other.isEmpty();
+		}
+
+		private QuestDefinition pollWeighted(AdventurerRank playerRank, RandomSource random) {
+			if (!primary.isEmpty()) {
+				return primary.pollWeighted(playerRank, random);
+			}
+			if (!any.isEmpty()) {
+				return any.pollWeighted(playerRank, random);
+			}
+			if (!other.isEmpty()) {
+				return other.pollWeighted(playerRank, random);
+			}
+			return null;
+		}
+	}
+
+	private static final class TierBucket {
+		private final List<QuestDefinition> remaining = new ArrayList<>();
+		private final Map<QuestRarity, List<QuestDefinition>> byRarity = new EnumMap<>(QuestRarity.class);
+
+		private void add(QuestDefinition def) {
+			remaining.add(def);
 			byRarity.computeIfAbsent(def.rarity(), r -> new ArrayList<>()).add(def);
 		}
 
-		while (selected.size() < maxOffers && !remaining.isEmpty()) {
+		private boolean isEmpty() {
+			return remaining.isEmpty();
+		}
+
+		private QuestDefinition pollWeighted(AdventurerRank playerRank, RandomSource random) {
+			if (remaining.isEmpty()) {
+				return null;
+			}
 			QuestRarity rolledRarity = playerRank.rollRarity(random);
 			List<QuestDefinition> pool = byRarity.get(rolledRarity);
 
@@ -499,21 +806,37 @@ public final class QuestService {
 					chosenBucket.remove(chosen);
 				}
 			}
-
-			if (!selected.contains(chosen.id())) {
-				selected.add(chosen.id());
-			}
+			return chosen;
 		}
 	}
 
-	private static long computeOfferSeed(UUID npcUuid, UUID playerUuid, long rotationWindow) {
+	private static long computeRotationWindow(ServerLevel level, ModConfig config) {
+		long interval = Math.max(1L, config.questRotationTicks);
+		return Math.floorDiv(level.getDayTime(), interval);
+	}
+
+	private static long computeBaseOfferSeed(@Nullable UUID npcUuid, @Nullable UUID playerUuid, long rotationWindow) {
 		long seed = rotationWindow * 0x9E3779B97F4A7C15L;
+		seed ^= (long) boardRefreshNonce * 0x9E3779B97F4A7C15L;
 		if (npcUuid != null) {
 			seed ^= npcUuid.getMostSignificantBits() * 31L + npcUuid.getLeastSignificantBits();
 		}
 		if (playerUuid != null) {
 			seed ^= Long.rotateLeft(playerUuid.getMostSignificantBits(), 17) ^ playerUuid.getLeastSignificantBits();
 		}
+		return seed;
+	}
+
+	private static long computeReplacementSeed(
+			@Nullable UUID npcUuid,
+			@Nullable UUID playerUuid,
+			long rotationWindow,
+			int turnInNonce,
+			int slotSalt
+	) {
+		long seed = computeBaseOfferSeed(npcUuid, playerUuid, rotationWindow);
+		seed ^= (long) turnInNonce * 0xBF58476D1CE4E5B9L;
+		seed ^= (long) slotSalt * 0x94D049BB133111EBL;
 		return seed;
 	}
 

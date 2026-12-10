@@ -28,6 +28,7 @@ public final class ModConfig {
 
 	public boolean npcInvulnerable = true;
 	public int questRotationTicks = 24000;
+	public int completionCooldownTicks = 24000;
 	public int abandonCooldownTicks = 6000;
 	public double reputationMultiplier = 1.0;
 	public double rewardXpMultiplier = 1.0;
@@ -41,9 +42,9 @@ public final class ModConfig {
 	public boolean enableExternalBiomeQuests = true;
 	public boolean enableExternalStructureQuests = true;
 	public boolean requireNaturalSpawnOrEgg = true;
-	public int maxExternalQuestsPerMod = 15;
-	public int maxTotalExternalQuests = 150;
-	public double maxExternalOfferRatio = 0.40;
+	public int maxExternalQuestsPerMod = 30;
+	public int maxTotalExternalQuests = 300;
+	public double maxExternalOfferRatio = 0.80;
 	public List<String> compatBlacklistMods = new ArrayList<>();
 	public List<String> compatBlacklistEntities = new ArrayList<>();
 	public List<String> compatBlacklistBiomes = new ArrayList<>();
@@ -104,6 +105,9 @@ public final class ModConfig {
 		if (questRotationTicks < 1) {
 			questRotationTicks = 24000;
 		}
+		if (completionCooldownTicks < 0) {
+			completionCooldownTicks = 24000;
+		}
 		if (abandonCooldownTicks < 0) {
 			abandonCooldownTicks = 0;
 		}
@@ -123,7 +127,7 @@ public final class ModConfig {
 			maxTotalExternalQuests = 0;
 		}
 		if (Double.isNaN(maxExternalOfferRatio) || Double.isInfinite(maxExternalOfferRatio)) {
-			maxExternalOfferRatio = 0.40;
+			maxExternalOfferRatio = 0.80;
 		} else if (maxExternalOfferRatio < 0.0) {
 			maxExternalOfferRatio = 0.0;
 		} else if (maxExternalOfferRatio > 1.0) {

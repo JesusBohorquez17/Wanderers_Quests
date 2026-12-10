@@ -159,6 +159,7 @@
 
 	"command.wanderers_quests.reload.success": "Configuración y catálogo recargados: %s misiones cargadas.",
 	"command.wanderers_quests.reload.success_detailed": "Configuración y catálogo recargados: %s misiones base + %s dinámicas (%s en total).",
+	"command.wanderers_quests.refresh.success": "Se han renovado las ofertas de todos los contratistas del Gremio.",
 	"command.wanderers_quests.compat.info.header": "=== Compatibilidad Dinámica con Mods Externos ===",
 	"command.wanderers_quests.compat.info.enabled": "Estado: Activado",
 	"command.wanderers_quests.compat.info.disabled": "Estado: Desactivado (enableExternalModQuests = false)",

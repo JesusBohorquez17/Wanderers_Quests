@@ -2,6 +2,20 @@
 
 Todos los cambios notables de este proyecto se documentan en este archivo.
 
+## [1.2.1] — 2026-12-10
+
+### Corregido
+- **Reemplazo puntual de contratos entregados sin regenerar el tablón:** al entregar una misión (`turnInQuest`), se registra un cooldown obligatorio (`completionCooldownTicks`, mínimo `24000` ticks / 1 día), se incrementa `offerRotationNonce` y se reemplaza únicamente ese índice en todos los `CachedOfferBoard` del jugador en el día actual, manteniendo intactas las demás ofertas del día y eliminando la aparición de tarjetas con temporizador de cooldown.
+- **Refresco inmediato de `NpcContractScreen` en sitio:** al recibir `OpenNpcScreenPayload` tras entregar un contrato en el mismo NPC, la pantalla actualiza su lista interna y widgets sin cerrarse ni perder `scrollOffset`, conservando intactos el scroll con recorte, la corrección del desenfoque (`menu blur`) y la insignia `[Mod]`.
+- **Rotación diaria sincronizada con el reloj de días del mundo (`level.getDayTime()`):** corregido el cálculo de ventana diaria (antes usaba `getGameTime()`), habilitando el cambio automático de tablón al dormir en una cama o ejecutar `/time add 24000`.
+- **Recarga en caliente real en `/quests reload`:** recarga `config/wanderers_quests.json` desde disco, regenera las misiones dinámicas con la nueva configuración, renueva los tablones mediante `forceRefreshAllBoards()` (`boardRefreshNonce`) y resincroniza todos los clientes.
+
+### Añadido y Mejorado
+- **Nuevo comando `/quests refresh` (OP nivel 2):** fuerza la rotación inmediata de los tablones de todos los contratistas del Gremio con mensaje traducible (`es_es.json` / `en_us.json`, 265 claves con 100 % de paridad).
+- **Reparto equilibrado 50 % / 50 % y mayores topes por defecto para mods externos:** `QuestService.generateOffers(...)` decide cada ranura con probabilidad exacta `50/50` entre misiones base y dinámicas externas (respetando prioridad de arquetipo, pesos de rareza y `maxExternalOfferRatio`), y se elevan los valores por defecto en `ModConfig` a `maxExternalQuestsPerMod = 30`, `maxTotalExternalQuests = 300` y `maxExternalOfferRatio = 0.80` (además de añadir `completionCooldownTicks = 24000`).
+
+---
+
 ## [1.2.0] — 2026-12-09
 
 ### Añadido
