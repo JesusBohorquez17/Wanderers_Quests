@@ -2,6 +2,7 @@ package com.wanderersquests.client.gui;
 
 import com.wanderersquests.client.ClientQuestCache;
 import com.wanderersquests.client.WanderersQuestsClient;
+import com.wanderersquests.compat.DynamicSpecialQuestGenerator;
 import com.wanderersquests.config.ModConfig;
 import com.wanderersquests.entity.NpcArchetype;
 import com.wanderersquests.network.payload.OpenNpcScreenPayload;
@@ -215,21 +216,34 @@ public class NpcContractScreen extends Screen {
 		PlayerQuestData playerData = ClientQuestCache.getPlayerData();
 		long gameTime = Minecraft.getInstance().level != null ? Minecraft.getInstance().level.getGameTime() : 0L;
 		boolean allowAny = ModConfig.get().allowTurnInAtAnyNpc;
+		boolean isChief = NpcArchetype.fromIdOrDefault(payload.archetype()).isVillageChief();
 		Set<ResourceLocation> ordered = new LinkedHashSet<>();
 
 		for (ActiveQuest active : playerData.getActiveQuests()) {
 			if (!active.isReadyToTurnIn()) {
 				continue;
 			}
-			Optional<QuestDefinition> def = ClientQuestCache.getDefinition(active.getQuestId());
-			if (def.isPresent() && (allowAny || def.get().matchesNpcArchetype(payload.archetype()))) {
+			Optional<QuestDefinition> defOpt = ClientQuestCache.getDefinition(active.getQuestId());
+			if (defOpt.isEmpty()) {
+				continue;
+			}
+			QuestDefinition def = defOpt.get();
+			if (def.isSpecial()) {
+				// Exclusive per-entity turn-in: only the issuing Village Chief shows the Turn In card
+				if (isChief && DynamicSpecialQuestGenerator.isSpecialQuestOwnedByNpc(active.getQuestId(), payload.npcUuid())) {
+					ordered.add(active.getQuestId());
+				}
+			} else if (!isChief && (allowAny || def.matchesNpcArchetype(payload.archetype()))) {
 				ordered.add(active.getQuestId());
 			}
 		}
 
 		for (ResourceLocation offeredId : payload.offeredQuestIds()) {
-			// Never render non-active quests that are currently on cooldown
-			if (!playerData.hasActiveQuest(offeredId) && playerData.isOnCooldown(offeredId, gameTime)) {
+			if (isChief) {
+				if (playerData.hasCompletedChiefContract(payload.npcUuid(), offeredId)) {
+					continue;
+				}
+			} else if (!playerData.hasActiveQuest(offeredId) && playerData.isOnCooldown(offeredId, gameTime)) {
 				continue;
 			}
 			ordered.add(offeredId);
@@ -371,9 +385,13 @@ public class NpcContractScreen extends Screen {
 		this.itemSlots.clear();
 		this.pendingCardTooltip = null;
 
+		NpcArchetype archetype = NpcArchetype.fromIdOrDefault(payload.archetype());
+		int accentColor = archetype.getAccentColorArgb();
+
 		graphics.fill(panelLeft, panelTop, panelLeft + panelWidth, panelTop + panelHeight, 0xEC12151C);
-		graphics.renderOutline(panelLeft, panelTop, panelWidth, panelHeight, 0xFFD4A037);
-		graphics.fill(panelLeft + 2, panelTop + 37, panelLeft + panelWidth - 2, panelTop + 38, 0x66D4A037);
+		graphics.renderOutline(panelLeft, panelTop, panelWidth, panelHeight, accentColor);
+		graphics.fill(panelLeft + 1, panelTop + 1, panelLeft + panelWidth - 1, panelTop + 3, accentColor);
+		graphics.fill(panelLeft + 2, panelTop + 37, panelLeft + panelWidth - 2, panelTop + 38, (accentColor & 0x00FFFFFF) | 0x66000000);
 		graphics.fill(panelLeft + 2, panelTop + panelHeight - 25, panelLeft + panelWidth - 2, panelTop + panelHeight - 24, 0x44D4A037);
 
 		renderHeader(graphics);
@@ -422,16 +440,16 @@ public class NpcContractScreen extends Screen {
 
 		drawClippedComponent(
 				graphics,
-				payload.npcName().copy().withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD),
+				payload.npcName().copy().withStyle(archetype.getChatColor(), ChatFormatting.BOLD),
 				panelLeft + 8,
 				panelTop + 7,
 				leftMaxWidth,
-				0xFFFFAA00
+				archetype.getAccentColorArgb()
 		);
 
 		Component subtitleWithCount = Component.translatable(
 				"gui.wanderers_quests.npc.subtitle_with_count",
-				archetype.getTitleDisplayName().withStyle(ChatFormatting.GRAY),
+				archetype.getDisciplineDisplayName().withStyle(ChatFormatting.GRAY),
 				Component.literal(String.valueOf(displayedQuestIds.size())).withStyle(ChatFormatting.AQUA)
 		);
 		drawClippedComponent(graphics, subtitleWithCount, panelLeft + 8, panelTop + 19, leftMaxWidth, 0xFFB8B8B8);
@@ -473,13 +491,17 @@ public class NpcContractScreen extends Screen {
 
 	private void renderCards(GuiGraphics graphics, int mouseX, int mouseY) {
 		if (displayedQuestIds.isEmpty()) {
-			graphics.drawCenteredString(
-					this.font,
-					Component.translatable("gui.wanderers_quests.npc.no_contracts").withStyle(ChatFormatting.GRAY),
-					panelLeft + panelWidth / 2,
-					viewportTop + viewportHeight / 2 - 4,
-					0xFFAAAAAA
-			);
+			if (NpcArchetype.fromIdOrDefault(payload.archetype()).isVillageChief()) {
+				renderChiefExhaustedPanel(graphics);
+			} else {
+				graphics.drawCenteredString(
+						this.font,
+						Component.translatable("gui.wanderers_quests.npc.no_contracts").withStyle(ChatFormatting.GRAY),
+						panelLeft + panelWidth / 2,
+						viewportTop + viewportHeight / 2 - 4,
+						0xFFAAAAAA
+				);
+			}
 			return;
 		}
 
@@ -508,22 +530,41 @@ public class NpcContractScreen extends Screen {
 				Optional<ActiveQuest> activeOpt = playerData.getActiveQuest(questId);
 				int rarityRgb = 0xFF000000 | def.rarity().getColorHex();
 
-				graphics.fill(cardLeft, cardY, cardLeft + cardWidth, cardY + CARD_HEIGHT, 0xD81B202B);
-				graphics.renderOutline(cardLeft, cardY, cardWidth, CARD_HEIGHT, rarityRgb);
-				graphics.fill(cardLeft + 1, cardY + 1, cardLeft + 4, cardY + CARD_HEIGHT - 1, rarityRgb);
+				if (def.isSpecial()) {
+					// Royal Crimson backdrop (#FF2E63 tint) + double gold perimeter border
+					graphics.fill(cardLeft, cardY, cardLeft + cardWidth, cardY + CARD_HEIGHT, 0xE628111B);
+					graphics.renderOutline(cardLeft, cardY, cardWidth, CARD_HEIGHT, 0xFFD4A037);
+					graphics.renderOutline(cardLeft + 1, cardY + 1, cardWidth - 2, CARD_HEIGHT - 2, 0xFFF5D06B);
+					graphics.fill(cardLeft + 2, cardY + 2, cardLeft + 5, cardY + CARD_HEIGHT - 2, 0xFFFF2E63);
+				} else {
+					graphics.fill(cardLeft, cardY, cardLeft + cardWidth, cardY + CARD_HEIGHT, 0xD81B202B);
+					graphics.renderOutline(cardLeft, cardY, cardWidth, CARD_HEIGHT, rarityRgb);
+					graphics.fill(cardLeft + 1, cardY + 1, cardLeft + 4, cardY + CARD_HEIGHT - 1, rarityRgb);
+				}
 
-				// Row 1: Title + [Rarity] (+ [Mod] badge for external dynamic quests)
+				// Row 1: Title + [Rarity] (+ [Mod] or [ESPECIAL] badge)
 				Component titleLine = QuestTextFormatter.formatCardTitleWithRarityAndMod(def);
 				drawClippedComponent(graphics, titleLine, cardLeft + 8, cardY + 5, maxTextWidth, 0xFFFFFFFF);
 
-				// Row 2: Objective summary (supports single & multi-objective contracts cleanly)
+				// Row 2: Objective summary (plus Full Armor Set indicator / Extreme Danger warning for SPECIAL quests)
 				if (!def.objectives().isEmpty()) {
 					Component objText = buildCardObjectiveSummary(def, activeOpt);
+					if (def.isSpecial() && def.rewards().fullArmorSetReward()) {
+						objText = objText.copy()
+								.append(Component.literal(" • "))
+								.append(Component.translatable("gui.wanderers_quests.special.full_armor_set_short").withStyle(ChatFormatting.GOLD));
+					}
+					if (def.isSpecial() && def.getSpecialTierEnum().isPresent()
+							&& playerData.getRank() < def.getSpecialTierEnum().get().getSuggestedRank()) {
+						objText = objText.copy()
+								.append(Component.literal(" "))
+								.append(Component.translatable("gui.wanderers_quests.special.danger_short").withStyle(ChatFormatting.RED));
+					}
 					int objColor = (activeOpt.isPresent() && activeOpt.get().isReadyToTurnIn()) ? 0xFF55FF55 : 0xFFD0D4DC;
 					drawClippedComponent(graphics, objText, cardLeft + 8, cardY + 18, maxTextWidth, objColor);
 				}
 
-				// Row 3: Rewards (+XP, +Rep, Item icons)
+				// Row 3: Rewards (+XP, +Rep, Real ItemStacks with glint + Static RewardItem icons)
 				Component rewardStats = Component.translatable(
 						"gui.wanderers_quests.card.rewards_stats",
 						def.rewards().xp(),
@@ -531,15 +572,33 @@ public class NpcContractScreen extends Screen {
 				);
 				graphics.drawString(this.font, rewardStats, cardLeft + 8, cardY + 34, 0xFF8CE88C, false);
 
-				int iconX = cardLeft + 12 + this.font.width(rewardStats);
+				int iconX = cardLeft + 10 + this.font.width(rewardStats);
 				int iconY = cardY + 30;
+				int maxIconRight = cardLeft + cardWidth - 80;
+				List<ItemStack> customStacks = def.rewards().customStacks();
+				int totalPreviewIcons = customStacks.size() + def.rewards().items().size();
+				int iconStep = totalPreviewIcons > 5 ? 16 : 18;
+
+				for (ItemStack customStack : customStacks) {
+					if (customStack.isEmpty() || iconX + 16 > maxIconRight) {
+						break;
+					}
+					graphics.renderItem(customStack, iconX, iconY);
+					String countStr = customStack.getCount() > 1 ? String.valueOf(customStack.getCount()) : null;
+					graphics.renderItemDecorations(this.font, customStack, iconX, iconY, countStr);
+					if (cursorInViewport) {
+						itemSlots.add(new HoveredItemSlot(iconX, iconY, customStack));
+					}
+					iconX += iconStep;
+				}
+
 				for (QuestReward.RewardItem rewardItem : def.rewards().items()) {
 					List<ItemStack> stacks = rewardItem.createItemStacks();
 					if (stacks.isEmpty()) {
 						continue;
 					}
 					ItemStack preview = stacks.get(0).copy();
-					if (iconX + 16 > cardLeft + cardWidth - 82) {
+					if (iconX + 16 > maxIconRight) {
 						break;
 					}
 					graphics.renderItem(preview, iconX, iconY);
@@ -548,7 +607,7 @@ public class NpcContractScreen extends Screen {
 					if (cursorInViewport) {
 						itemSlots.add(new HoveredItemSlot(iconX, iconY, preview));
 					}
-					iconX += 18;
+					iconX += iconStep;
 				}
 
 				// Record full description & multi-objective tooltip ONLY when cursor is inside the visible viewport
@@ -564,6 +623,20 @@ public class NpcContractScreen extends Screen {
 						tip.add(headerTitle);
 					}
 					tip.add(QuestTextFormatter.formatQuestDescription(def).withStyle(ChatFormatting.GRAY));
+					if (def.isSpecial() && def.rewards().fullArmorSetReward()) {
+						tip.add(Component.translatable("gui.wanderers_quests.special.full_armor_set_reward")
+								.withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
+					}
+					if (def.isSpecial() && def.getSpecialTierEnum().isPresent()) {
+						var tier = def.getSpecialTierEnum().get();
+						tip.add(tier.getDisplayName());
+						if (playerData.getRank() < tier.getSuggestedRank()) {
+							tip.add(Component.translatable(
+									"gui.wanderers_quests.special.danger_warning",
+									tier.getSuggestedRank()
+							).withStyle(ChatFormatting.RED, ChatFormatting.BOLD));
+						}
+					}
 					for (int o = 0; o < def.objectives().size(); o++) {
 						QuestObjective obj = def.objectives().get(o);
 						if (activeOpt.isPresent()) {
@@ -580,6 +653,31 @@ public class NpcContractScreen extends Screen {
 			}
 		} finally {
 			graphics.disableScissor();
+		}
+	}
+
+	private void renderChiefExhaustedPanel(GuiGraphics graphics) {
+		int boxW = Math.min(panelWidth - 28, 300);
+		int boxH = 74;
+		int boxX = panelLeft + (panelWidth - boxW) / 2;
+		int boxY = viewportTop + (viewportHeight - boxH) / 2;
+
+		graphics.fill(boxX, boxY, boxX + boxW, boxY + boxH, 0xE628111B);
+		graphics.renderOutline(boxX, boxY, boxW, boxH, 0xFFD4A037);
+		graphics.renderOutline(boxX + 1, boxY + 1, boxW - 2, boxH - 2, 0xFFF5D06B);
+		graphics.fill(boxX + 2, boxY + 2, boxX + boxW - 2, boxY + 4, 0xFFFF2E63);
+
+		Component title = Component.translatable("gui.wanderers_quests.chief.exhausted_title")
+				.withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD);
+		graphics.drawCenteredString(this.font, title, boxX + boxW / 2, boxY + 13, 0xFFFFD54F);
+
+		Component body = Component.translatable("gui.wanderers_quests.chief.exhausted_desc")
+				.withStyle(ChatFormatting.GRAY);
+		var lines = this.font.split(body, boxW - 20);
+		int lineY = boxY + 30;
+		for (var line : lines) {
+			graphics.drawCenteredString(this.font, line, boxX + boxW / 2, lineY, 0xFFE6DCE2);
+			lineY += 11;
 		}
 	}
 

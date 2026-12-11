@@ -1,7 +1,11 @@
 package com.wanderersquests.progression;
 
 import com.wanderersquests.WanderersQuestsMod;
+import com.wanderersquests.compat.DynamicSpecialQuestGenerator;
 import com.wanderersquests.config.ModConfig;
+import com.wanderersquests.entity.GuildNpcEntity;
+import com.wanderersquests.entity.ModEntities;
+import com.wanderersquests.entity.NpcArchetype;
 import com.wanderersquests.quest.ObjectiveType;
 import com.wanderersquests.quest.QuestDefinition;
 import com.wanderersquests.quest.QuestManager;
@@ -10,6 +14,7 @@ import com.wanderersquests.quest.QuestRarity;
 import com.wanderersquests.quest.QuestReward;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.NonNullList;
+import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
@@ -23,6 +28,7 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.TagKey;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -188,6 +194,16 @@ public final class QuestService {
 		}
 
 		QuestDefinition def = optionalDef.get();
+		if (def.isSpecial()) {
+			boolean validChief = npcUuid != null
+					&& NpcArchetype.fromId(npcArchetype).map(NpcArchetype::isVillageChief).orElse(false)
+					&& DynamicSpecialQuestGenerator.isSpecialQuestOwnedByNpc(questId, npcUuid);
+			if (!validChief) {
+				return new ActionResult(false, Component.translatable("quest.wanderers_quests.error.special_wrong_chief")
+						.withStyle(ChatFormatting.RED));
+			}
+		}
+
 		PlayerQuestData data = QuestAttachments.get(player).copy();
 		Optional<ActiveQuest> optionalActive = data.getActiveQuest(questId);
 		if (optionalActive.isEmpty()) {
@@ -224,8 +240,8 @@ public final class QuestService {
 			}
 		}
 
-		ActionResult result = finalizeCompletionAndGrantRewards(player, data, def);
-		if (result.success()) {
+		ActionResult result = finalizeCompletionAndGrantRewards(player, data, def, npcUuid);
+		if (result.success() && !def.isSpecial()) {
 			replaceCompletedOfferAcrossAllPlayerBoards(player, questId);
 		}
 		return result;
@@ -252,24 +268,31 @@ public final class QuestService {
 		}
 		active.setReadyToTurnIn(true);
 
-		return finalizeCompletionAndGrantRewards(player, data, def);
+		return finalizeCompletionAndGrantRewards(player, data, def, null);
 	}
 
 	private static ActionResult finalizeCompletionAndGrantRewards(
 			ServerPlayer player,
 			PlayerQuestData data,
-			QuestDefinition def
+			QuestDefinition def,
+			@Nullable UUID turnInNpcUuid
 	) {
 		data.removeActiveQuest(def.id());
 		data.incrementCompletedCount(def.id());
 
 		ModConfig config = ModConfig.get();
-		long gameTime = player.serverLevel().getGameTime();
-		long completionCooldownTicks = config.completionCooldownTicks > 0
-				? config.completionCooldownTicks
-				: Math.max(24000L, config.questRotationTicks);
-		data.getCooldowns().put(def.id(), gameTime + completionCooldownTicks);
-		data.incrementOfferRotationNonce();
+		if (def.isSpecial()) {
+			if (turnInNpcUuid != null) {
+				data.markChiefContractCompleted(turnInNpcUuid, def.id());
+			}
+		} else {
+			long gameTime = player.serverLevel().getGameTime();
+			long completionCooldownTicks = config.completionCooldownTicks > 0
+					? config.completionCooldownTicks
+					: Math.max(24000L, config.questRotationTicks);
+			data.getCooldowns().put(def.id(), gameTime + completionCooldownTicks);
+			data.incrementOfferRotationNonce();
+		}
 
 		int finalXp = Math.max(0, (int) Math.round(def.rewards().xp() * config.rewardXpMultiplier));
 		int finalRep = Math.max(0, (int) Math.round(def.rewards().reputation() * config.reputationMultiplier));
@@ -278,13 +301,38 @@ public final class QuestService {
 			player.giveExperiencePoints(finalXp);
 		}
 
-		for (QuestReward.RewardItem rewardItem : def.rewards().items()) {
-			for (ItemStack stack : rewardItem.createItemStacks()) {
-				giveOrDropItem(player, stack);
+		List<ItemStack> allRewardStacks = new ArrayList<>();
+		for (ItemStack customStack : def.rewards().customStacks()) {
+			if (customStack != null && !customStack.isEmpty()) {
+				allRewardStacks.add(customStack.copy());
 			}
 		}
+		for (QuestReward.RewardItem rewardItem : def.rewards().items()) {
+			for (ItemStack stack : rewardItem.createItemStacks()) {
+				if (stack != null && !stack.isEmpty()) {
+					allRewardStacks.add(stack.copy());
+				}
+			}
+		}
+		if (def.rewards().lootTable().isPresent()) {
+			allRewardStacks.addAll(collectLootTableRewards(player, def.rewards().lootTable().get()));
+		}
 
-		def.rewards().lootTable().ifPresent(lootTableId -> grantLootTableReward(player, lootTableId));
+		WanderersQuestsMod.LOGGER.debug(
+				"[RewardDebug] turnIn questId={} | totalStacks={} (customStacks={}, staticItemEntries={})",
+				def.id(),
+				allRewardStacks.size(),
+				def.rewards().customStacks().size(),
+				def.rewards().items().size()
+		);
+
+		int droppedToFeet = 0;
+		for (ItemStack rewardStack : allRewardStacks) {
+			droppedToFeet += giveOrDropReward(player, rewardStack, def.id());
+		}
+
+		player.getInventory().setChanged();
+		player.inventoryMenu.broadcastChanges();
 
 		boolean rankedUp = data.addReputation(finalRep);
 		QuestAttachments.save(player, data);
@@ -297,6 +345,13 @@ public final class QuestService {
 				finalRep
 		).withStyle(ChatFormatting.GOLD);
 		player.sendSystemMessage(completedMsg);
+
+		if (droppedToFeet > 0) {
+			player.sendSystemMessage(Component.translatable(
+					"quest.wanderers_quests.notify.inventory_full_dropped",
+					droppedToFeet
+			).withStyle(ChatFormatting.YELLOW));
+		}
 
 		player.serverLevel().playSound(
 				null,
@@ -423,6 +478,66 @@ public final class QuestService {
 			total += purgeOrphanQuests(player);
 		}
 		return total;
+	}
+
+	/**
+	 * Ensures the deterministic 1–3 SPECIAL contract batch for a Village Chief NPC is synthesized
+	 * using the server's LIVE RegistryAccess and registered in QuestManager memory.
+	 */
+	public static List<QuestDefinition> ensureVillageChiefBatchRegistered(RegistryAccess liveRegistryAccess, UUID chiefUuid) {
+		if (chiefUuid == null || liveRegistryAccess == null) {
+			return List.of();
+		}
+		ModConfig config = ModConfig.get();
+		int batchSize = DynamicSpecialQuestGenerator.computeChiefBatchSize(chiefUuid, config);
+		List<QuestDefinition> batch = DynamicSpecialQuestGenerator.generateBatchForNpc(
+				chiefUuid,
+				batchSize,
+				liveRegistryAccess,
+				config
+		);
+		if (!batch.isEmpty()) {
+			QuestManager.getInstance().registerDynamicSpecialQuests(batch);
+		}
+		return batch;
+	}
+
+	/**
+	 * Re-hydrates SPECIAL contract definitions for all currently loaded Village Chiefs using
+	 * the running server's live RegistryAccess (invoked on JOIN and after reload).
+	 */
+	public static void rehydrateLoadedVillageChiefs(MinecraftServer server) {
+		if (server == null) {
+			return;
+		}
+		RegistryAccess liveAccess = server.registryAccess();
+		for (ServerLevel level : server.getAllLevels()) {
+			for (GuildNpcEntity npc : level.getEntities(ModEntities.GUILD_NPC, e -> e.getArchetype().isVillageChief())) {
+				ensureVillageChiefBatchRegistered(liveAccess, npc.getUUID());
+			}
+		}
+	}
+
+	/**
+	 * Returns the immutable, rotation-immune SPECIAL offers remaining for a specific Village Chief
+	 * and player (excluding decrees already completed by that player for that Chief).
+	 */
+	public static List<ResourceLocation> getOrGenerateVillageChiefOffers(ServerPlayer player, UUID chiefUuid) {
+		if (player == null || chiefUuid == null) {
+			return List.of();
+		}
+		List<QuestDefinition> batch = ensureVillageChiefBatchRegistered(player.serverLevel().registryAccess(), chiefUuid);
+		if (batch.isEmpty()) {
+			return List.of();
+		}
+		PlayerQuestData data = QuestAttachments.get(player);
+		List<ResourceLocation> remaining = new ArrayList<>(batch.size());
+		for (QuestDefinition def : batch) {
+			if (!data.hasCompletedChiefContract(chiefUuid, def.id())) {
+				remaining.add(def.id());
+			}
+		}
+		return List.copyOf(remaining);
 	}
 
 	public static List<ResourceLocation> generateOffers(ServerPlayer player, String npcArchetype, UUID npcUuid) {
@@ -684,7 +799,14 @@ public final class QuestService {
 			OfferPool basePool,
 			OfferPool dynamicPool
 	) {
+		boolean strictSpecialization = ModConfig.get().strictNpcSpecialization;
+		Optional<NpcArchetype> specialist = strictSpecialization ? NpcArchetype.fromId(npcArchetype) : Optional.empty();
+
 		for (QuestDefinition def : QuestManager.getInstance().getAllQuests()) {
+			// SPECIAL quests are strictly isolated from standard Guild specialists (hunter/explorer/gatherer)
+			if (def.isSpecial()) {
+				continue;
+			}
 			if (def.minRank() > data.getRank()) {
 				continue;
 			}
@@ -704,6 +826,14 @@ public final class QuestService {
 			}
 
 			OfferPool targetPool = external ? dynamicPool : basePool;
+			if (strictSpecialization && specialist.isPresent()) {
+				// Strict specialization: never backfill spare slots with quests from other disciplines
+				if (specialist.get().matchesQuestStrictly(def)) {
+					targetPool.addPrimary(def);
+				}
+				continue;
+			}
+
 			if (def.matchesNpcArchetype(npcArchetype)) {
 				targetPool.addPrimary(def);
 			} else if ("any".equals(def.archetype())) {
@@ -1009,21 +1139,77 @@ public final class QuestService {
 		);
 	}
 
-	private static void giveOrDropItem(ServerPlayer player, ItemStack stack) {
-		if (stack.isEmpty()) {
-			return;
-		}
-		if (!player.getInventory().add(stack)) {
-			player.drop(stack, false);
-		}
+	public static int giveOrDropReward(ServerPlayer player, ItemStack rawStack) {
+		return giveOrDropReward(player, rawStack, null);
 	}
 
-	private static void grantLootTableReward(ServerPlayer player, ResourceLocation lootTableId) {
+	/**
+	 * Unified, safe reward delivery for ALL quest item rewards (static, dynamic, SPECIAL Layer 1/2, and loot tables).
+	 * Always operates on copies, splits any oversized stack into valid maxStackSize chunks, attempts inventory
+	 * insertion without relying on Inventory#add's boolean return value, and spawns any remaining stack cleanly
+	 * at player.getY() + 0.5 with near-zero velocity.
+	 *
+	 * @return number of item stacks that dropped on the ground at the player's feet.
+	 */
+	private static int giveOrDropReward(ServerPlayer player, ItemStack rawStack, @Nullable ResourceLocation questId) {
+		if (player == null || rawStack == null || rawStack.isEmpty()) {
+			return 0;
+		}
+
+		ItemStack workingCopy = rawStack.copy();
+		ResourceLocation itemId = BuiltInRegistries.ITEM.getKey(workingCopy.getItem());
+		int maxStackSize = Math.max(1, workingCopy.getMaxStackSize());
+		int remaining = workingCopy.getCount();
+		int droppedStacks = 0;
+
+		while (remaining > 0) {
+			int chunkCount = Math.min(remaining, maxStackSize);
+			ItemStack chunk = workingCopy.copy();
+			chunk.setCount(chunkCount);
+			remaining -= chunkCount;
+
+			player.getInventory().add(chunk);
+			int remainingAfterAdd = chunk.isEmpty() ? 0 : chunk.getCount();
+			boolean spawned = false;
+
+			if (!chunk.isEmpty()) {
+				ServerLevel level = player.serverLevel();
+				ItemEntity itemEntity = new ItemEntity(
+						level,
+						player.getX(),
+						player.getY() + 0.5D,
+						player.getZ(),
+						chunk.copy()
+				);
+				itemEntity.setDeltaMovement(0.0D, 0.1D, 0.0D);
+				itemEntity.setPickUpDelay(10);
+				itemEntity.setThrower(player);
+				itemEntity.setTarget(player.getUUID());
+				spawned = level.addFreshEntity(itemEntity);
+				if (spawned) {
+					droppedStacks++;
+				}
+			}
+
+			WanderersQuestsMod.LOGGER.debug(
+					"[RewardDebug] questId={} | item={} | initialCount={} | remainingAfterAdd={} | addFreshEntity={}",
+					questId,
+					itemId,
+					chunkCount,
+					remainingAfterAdd,
+					spawned
+			);
+		}
+
+		return droppedStacks;
+	}
+
+	private static List<ItemStack> collectLootTableRewards(ServerPlayer player, ResourceLocation lootTableId) {
 		ServerLevel level = player.serverLevel();
 		ResourceKey<LootTable> key = ResourceKey.create(Registries.LOOT_TABLE, lootTableId);
 		LootTable lootTable = player.server.reloadableRegistries().getLootTable(key);
 		if (lootTable == LootTable.EMPTY) {
-			return;
+			return List.of();
 		}
 
 		LootParams params = new LootParams.Builder(level)
@@ -1032,8 +1218,12 @@ public final class QuestService {
 				.withLuck(player.getLuck())
 				.create(LootContextParamSets.GIFT);
 
+		List<ItemStack> collected = new ArrayList<>();
 		for (ItemStack stack : lootTable.getRandomItems(params)) {
-			giveOrDropItem(player, stack.copy());
+			if (stack != null && !stack.isEmpty()) {
+				collected.add(stack.copy());
+			}
 		}
+		return collected;
 	}
 }

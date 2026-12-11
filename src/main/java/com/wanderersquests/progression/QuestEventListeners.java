@@ -26,6 +26,7 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.OwnableEntity;
 import net.minecraft.world.entity.projectile.Projectile;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.StructureManager;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.levelgen.structure.Structure;
@@ -181,6 +182,79 @@ public final class QuestEventListeners {
 						&& mutableQuest.getProgress(i) < objective.count()
 						&& matchesEntityObjective(killedEntity, objective)) {
 					mutableQuest.setProgress(i, Math.min(objective.count(), mutableQuest.getProgress(i) + 1));
+					changed = true;
+				}
+			}
+
+			boolean nowReady = mutableQuest.recalculateReady(def);
+			if (!wasReady && nowReady) {
+				QuestService.notifyReadyToTurnIn(player, def);
+			}
+		}
+
+		if (changed && data != null) {
+			QuestAttachments.save(player, data);
+			QuestService.notifyDataChanged(player);
+		}
+	}
+
+	/**
+	 * Server-only crafting progress hook invoked from ResultSlotMixin on both normal click
+	 * and Shift+Click (quick-move) crafting batches.
+	 */
+	public static void onItemCrafted(ServerPlayer player, ItemStack craftedStack, int craftedCount) {
+		if (player == null || craftedStack == null || craftedStack.isEmpty() || craftedCount <= 0) {
+			return;
+		}
+
+		PlayerQuestData currentData = QuestAttachments.get(player);
+		if (currentData.getActiveQuests().isEmpty()) {
+			return;
+		}
+
+		PlayerQuestData data = null;
+		boolean changed = false;
+
+		for (int qIdx = 0; qIdx < currentData.getActiveQuests().size(); qIdx++) {
+			ActiveQuest probe = currentData.getActiveQuests().get(qIdx);
+			Optional<QuestDefinition> optionalDef = QuestManager.getInstance().getQuest(probe.getQuestId());
+			if (optionalDef.isEmpty()) {
+				continue;
+			}
+
+			QuestDefinition def = optionalDef.get();
+			List<QuestObjective> objectives = def.objectives();
+			boolean questMatched = false;
+
+			for (int i = 0; i < objectives.size(); i++) {
+				QuestObjective objective = objectives.get(i);
+				if (objective.type() == ObjectiveType.CRAFT_ITEM
+						&& probe.getProgress(i) < objective.count()
+						&& QuestService.matchesItemObjective(craftedStack, objective)) {
+					questMatched = true;
+					break;
+				}
+			}
+
+			if (!questMatched) {
+				continue;
+			}
+
+			if (data == null) {
+				data = currentData.copy();
+			}
+
+			ActiveQuest mutableQuest = data.getActiveQuests().get(qIdx);
+			boolean wasReady = mutableQuest.isReadyToTurnIn();
+			mutableQuest.ensureObjectiveSize(objectives.size());
+
+			for (int i = 0; i < objectives.size(); i++) {
+				QuestObjective objective = objectives.get(i);
+				if (objective.type() == ObjectiveType.CRAFT_ITEM
+						&& mutableQuest.getProgress(i) < objective.count()
+						&& QuestService.matchesItemObjective(craftedStack, objective)) {
+					int updated = Math.min(objective.count(), mutableQuest.getProgress(i) + craftedCount);
+					mutableQuest.setProgress(i, updated);
 					changed = true;
 				}
 			}

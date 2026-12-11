@@ -1,0 +1,33 @@
+{
+	"id": "wanderers_quests:epic_craft_diamond_block",
+	"rarity": "EPIC",
+	"min_rank": 4,
+	"archetype": "gatherer",
+	"title_key": "quest.wanderers_quests.epic_craft_diamond_block.title",
+	"description_key": "quest.wanderers_quests.epic_craft_diamond_block.desc",
+	"objectives": [
+		{
+			"type": "CRAFT_ITEM",
+			"target": "minecraft:diamond_block",
+			"count": 1
+		}
+	],
+	"rewards": {
+		"xp": 500,
+		"reputation": 150,
+		"items": [
+			{
+				"id": "minecraft:emerald",
+				"count": 24
+			},
+			{
+				"id": "minecraft:golden_apple",
+				"count": 1
+			},
+			{
+				"id": "minecraft:experience_bottle",
+				"count": 6
+			}
+		]
+	}
+}

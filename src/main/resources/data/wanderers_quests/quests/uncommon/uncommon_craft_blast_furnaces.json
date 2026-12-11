@@ -1,0 +1,29 @@
+{
+	"id": "wanderers_quests:uncommon_craft_blast_furnaces",
+	"rarity": "UNCOMMON",
+	"min_rank": 2,
+	"archetype": "gatherer",
+	"title_key": "quest.wanderers_quests.uncommon_craft_blast_furnaces.title",
+	"description_key": "quest.wanderers_quests.uncommon_craft_blast_furnaces.desc",
+	"objectives": [
+		{
+			"type": "CRAFT_ITEM",
+			"target": "minecraft:blast_furnace",
+			"count": 3
+		}
+	],
+	"rewards": {
+		"xp": 120,
+		"reputation": 25,
+		"items": [
+			{
+				"id": "minecraft:emerald",
+				"count": 6
+			},
+			{
+				"id": "minecraft:iron_ingot",
+				"count": 4
+			}
+		]
+	}
+}

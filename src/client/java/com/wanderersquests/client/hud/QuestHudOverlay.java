@@ -107,10 +107,16 @@ public final class QuestHudOverlay {
 		int boxY = mc.player.getActiveEffects().isEmpty() ? 8 : 34;
 		int maxLineWidth = boxWidth - 12;
 
-		// Minimalist semi-transparent backdrop + rarity top accent bar
-		graphics.fill(boxX, boxY, boxX + boxWidth, boxY + boxHeight, 0xA810141C);
-		graphics.renderOutline(boxX, boxY, boxWidth, boxHeight, 0x66485268);
-		graphics.fill(boxX, boxY, boxX + boxWidth, boxY + 2, rarityColor);
+		// Minimalist semi-transparent backdrop + rarity top accent bar (Royal Crimson + Gold border for SPECIAL)
+		if (def.isSpecial()) {
+			graphics.fill(boxX, boxY, boxX + boxWidth, boxY + boxHeight, 0xBC26101A);
+			graphics.renderOutline(boxX, boxY, boxWidth, boxHeight, 0xFFD4A037);
+			graphics.fill(boxX + 1, boxY + 1, boxX + boxWidth - 1, boxY + 3, 0xFFFF2E63);
+		} else {
+			graphics.fill(boxX, boxY, boxX + boxWidth, boxY + boxHeight, 0xA810141C);
+			graphics.renderOutline(boxX, boxY, boxWidth, boxHeight, 0x66485268);
+			graphics.fill(boxX, boxY, boxX + boxWidth, boxY + 2, rarityColor);
+		}
 
 		int cursorY = boxY + 5;
 		drawClipped(graphics, font, headerTag, boxX + 6, cursorY, maxLineWidth, 0xFFAAAAAA);

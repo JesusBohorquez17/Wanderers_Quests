@@ -6,6 +6,8 @@ import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.suggestion.SuggestionProvider;
 import com.wanderersquests.compat.DynamicModQuestGenerator;
+import com.wanderersquests.compat.DynamicRewardScanner;
+import com.wanderersquests.compat.DynamicSpecialQuestGenerator;
 import com.wanderersquests.config.ModConfig;
 import com.wanderersquests.entity.GuildNpcEntity;
 import com.wanderersquests.entity.ModEntities;
@@ -20,6 +22,7 @@ import com.wanderersquests.quest.QuestDefinition;
 import com.wanderersquests.quest.QuestManager;
 import com.wanderersquests.quest.QuestObjective;
 import com.wanderersquests.quest.QuestRarity;
+import com.wanderersquests.quest.SpecialDifficultyTier;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
@@ -46,14 +49,15 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.UUID;
 import java.util.stream.Collectors;
 
 public final class QuestCommands {
 	private static final Set<String> SPAWN_ARCHETYPES = Set.of(
-			"explorer",
 			"hunter",
-			"cartographer",
-			"merchant"
+			"explorer",
+			"gatherer",
+			"village_chief"
 	);
 
 	private static final SuggestionProvider<CommandSourceStack> SUGGEST_ALL_QUESTS = (context, builder) ->
@@ -81,6 +85,21 @@ public final class QuestCommands {
 		Set<String> modIds = new TreeSet<>();
 		for (QuestDefinition def : QuestManager.getInstance().getDynamicQuests()) {
 			def.sourceModId().ifPresent(modIds::add);
+		}
+		return SharedSuggestionProvider.suggest(modIds, builder);
+	};
+
+	private static final SuggestionProvider<CommandSourceStack> SUGGEST_REWARD_MODS = (context, builder) -> {
+		Set<String> modIds = new TreeSet<>();
+		DynamicRewardScanner.RewardPool pool = DynamicRewardScanner.getCachedPool();
+		for (DynamicRewardScanner.ExternalRewardCandidate c : pool.weapons()) {
+			modIds.add(c.modId());
+		}
+		for (DynamicRewardScanner.ExternalRewardCandidate c : pool.armorPieces()) {
+			modIds.add(c.modId());
+		}
+		for (DynamicRewardScanner.ExternalRewardCandidate c : pool.relics()) {
+			modIds.add(c.modId());
 		}
 		return SharedSuggestionProvider.suggest(modIds, builder);
 	};
@@ -192,6 +211,22 @@ public final class QuestCommands {
 								.then(Commands.argument("mod_id", StringArgumentType.word())
 										.suggests(SUGGEST_COMPAT_MODS)
 										.executes(ctx -> executeCompatList(
+												ctx.getSource(),
+												StringArgumentType.getString(ctx, "mod_id")
+										))
+								)
+						)
+						.then(Commands.literal("special")
+								.executes(ctx -> executeCompatSpecial(ctx.getSource()))
+								.then(Commands.literal("preview")
+										.executes(ctx -> executeCompatSpecialPreview(ctx.getSource()))
+								)
+						)
+						.then(Commands.literal("rewards")
+								.executes(ctx -> executeCompatRewards(ctx.getSource(), null))
+								.then(Commands.argument("mod_id", StringArgumentType.word())
+										.suggests(SUGGEST_REWARD_MODS)
+										.executes(ctx -> executeCompatRewards(
 												ctx.getSource(),
 												StringArgumentType.getString(ctx, "mod_id")
 										))
@@ -426,6 +461,146 @@ public final class QuestCommands {
 		}
 
 		return filtered.size();
+	}
+
+	private static int executeCompatSpecial(CommandSourceStack source) {
+		DynamicSpecialQuestGenerator.SpecialScanReport report = DynamicSpecialQuestGenerator.getLastScanReport();
+		source.sendSuccess(() -> Component.translatable("command.wanderers_quests.compat.special.header")
+				.withStyle(ChatFormatting.LIGHT_PURPLE, ChatFormatting.BOLD), false);
+		source.sendSuccess(() -> Component.translatable(
+				"command.wanderers_quests.compat.special.bosses",
+				report.totalBosses(), report.vanillaBosses(), report.externalBosses()
+		).withStyle(ChatFormatting.RED), false);
+		source.sendSuccess(() -> Component.translatable(
+				"command.wanderers_quests.compat.special.elites",
+				report.totalElites(), report.vanillaElites(), report.externalElites()
+		).withStyle(ChatFormatting.GOLD), false);
+		source.sendSuccess(() -> Component.translatable(
+				"command.wanderers_quests.compat.special.structures",
+				report.totalStructures(), report.vanillaStructures(), report.externalStructures()
+		).withStyle(ChatFormatting.AQUA), false);
+		source.sendSuccess(() -> Component.translatable(
+				"command.wanderers_quests.compat.special.crafts",
+				report.totalCrafts(), report.vanillaCrafts(), report.externalCrafts()
+		).withStyle(ChatFormatting.GREEN), false);
+		source.sendSuccess(() -> Component.translatable(
+				"command.wanderers_quests.compat.special.total",
+				report.totalAll()
+		).withStyle(ChatFormatting.GRAY), false);
+		return report.totalAll();
+	}
+
+	private static int executeCompatSpecialPreview(CommandSourceStack source) {
+		List<QuestDefinition> previewBatch = DynamicSpecialQuestGenerator.generateBatchForNpc(
+				UUID.randomUUID(),
+				3,
+				source.getServer().registryAccess(),
+				ModConfig.get()
+		);
+		if (previewBatch.isEmpty()) {
+			source.sendSuccess(() -> Component.translatable("command.wanderers_quests.compat.special.preview_empty")
+					.withStyle(ChatFormatting.YELLOW), false);
+			return 0;
+		}
+
+		source.sendSuccess(() -> Component.translatable("command.wanderers_quests.compat.special.preview_header")
+				.withStyle(ChatFormatting.LIGHT_PURPLE, ChatFormatting.BOLD), false);
+		for (QuestDefinition def : previewBatch) {
+			QuestObjective obj = def.objectives().get(0);
+			Component tierComp = def.getSpecialTierEnum()
+					.<Component>map(SpecialDifficultyTier::getDisplayName)
+					.orElseGet(() -> Component.literal("Tier ?"));
+			source.sendSuccess(() -> Component.translatable(
+					"command.wanderers_quests.compat.special.preview_entry",
+					tierComp,
+					Component.literal(obj.type().name()).withStyle(ChatFormatting.AQUA),
+					obj.count(),
+					Component.literal(obj.target()).withStyle(ChatFormatting.WHITE),
+					def.rewards().xp(),
+					def.rewards().reputation()
+			), false);
+		}
+		return previewBatch.size();
+	}
+
+	private static int executeCompatRewards(CommandSourceStack source, String modIdFilter) {
+		DynamicRewardScanner.RewardPool pool = DynamicRewardScanner.getCachedPool();
+		String normalized = (modIdFilter == null || modIdFilter.isBlank())
+				? null
+				: modIdFilter.trim().toLowerCase(Locale.ROOT);
+
+		List<DynamicRewardScanner.ExternalRewardCandidate> weapons = pool.weapons().stream()
+				.filter(c -> normalized == null || c.modId().equals(normalized))
+				.toList();
+		List<DynamicRewardScanner.ExternalRewardCandidate> armor = pool.armorPieces().stream()
+				.filter(c -> normalized == null || c.modId().equals(normalized))
+				.toList();
+		List<DynamicRewardScanner.ExternalArmorSet> sets = pool.fullArmorSets().stream()
+				.filter(s -> normalized == null || s.modId().equals(normalized))
+				.toList();
+		List<DynamicRewardScanner.ExternalRewardCandidate> relics = pool.relics().stream()
+				.filter(c -> normalized == null || c.modId().equals(normalized))
+				.toList();
+
+		if (normalized == null) {
+			source.sendSuccess(() -> Component.translatable("command.wanderers_quests.compat.rewards.header")
+					.withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD), false);
+		} else {
+			source.sendSuccess(() -> Component.translatable("command.wanderers_quests.compat.rewards.header_mod", normalized)
+					.withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD), false);
+		}
+
+		source.sendSuccess(() -> Component.translatable(
+				"command.wanderers_quests.compat.rewards.summary",
+				weapons.size(),
+				armor.size(),
+				sets.size(),
+				relics.size()
+		).withStyle(ChatFormatting.AQUA), false);
+
+		int shown = 0;
+		for (DynamicRewardScanner.ExternalArmorSet set : sets) {
+			if (shown >= 8) {
+				break;
+			}
+			source.sendSuccess(() -> Component.translatable(
+					"command.wanderers_quests.compat.rewards.set_entry",
+					set.setKey(),
+					set.highestRarity().name(),
+					String.format(Locale.ROOT, "%.1f", set.totalArmor())
+			).withStyle(ChatFormatting.LIGHT_PURPLE), false);
+			shown++;
+		}
+
+		int weaponShown = 0;
+		for (DynamicRewardScanner.ExternalRewardCandidate w : weapons) {
+			if (weaponShown >= 8) {
+				break;
+			}
+			source.sendSuccess(() -> Component.translatable(
+					"command.wanderers_quests.compat.rewards.weapon_entry",
+					w.itemId().toString(),
+					w.rarity().name(),
+					String.format(Locale.ROOT, "%.1f", w.attackDamage())
+			).withStyle(ChatFormatting.RED), false);
+			weaponShown++;
+		}
+
+		int armorShown = 0;
+		for (DynamicRewardScanner.ExternalRewardCandidate a : armor) {
+			if (armorShown >= 8) {
+				break;
+			}
+			source.sendSuccess(() -> Component.translatable(
+					"command.wanderers_quests.compat.rewards.armor_entry",
+					a.itemId().toString(),
+					a.rarity().name(),
+					String.format(Locale.ROOT, "%.1f", a.armor())
+			).withStyle(ChatFormatting.GREEN), false);
+			armorShown++;
+		}
+
+		return weapons.size() + armor.size() + sets.size() + relics.size();
 	}
 
 	private static int executeRankSet(CommandSourceStack source, ServerPlayer target, int rankLevel) {

@@ -2,17 +2,43 @@ package com.wanderersquests.progression;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+import net.minecraft.core.UUIDUtil;
 import net.minecraft.resources.ResourceLocation;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 
 public final class PlayerQuestData {
+	private static final Codec<Map<UUID, Set<ResourceLocation>>> CHIEF_CONTRACTS_CODEC =
+			Codec.unboundedMap(UUIDUtil.STRING_CODEC, ResourceLocation.CODEC.listOf()).xmap(
+					raw -> {
+						Map<UUID, Set<ResourceLocation>> result = new LinkedHashMap<>();
+						if (raw != null) {
+							for (Map.Entry<UUID, List<ResourceLocation>> entry : raw.entrySet()) {
+								result.put(entry.getKey(), new LinkedHashSet<>(entry.getValue()));
+							}
+						}
+						return result;
+					},
+					map -> {
+						Map<UUID, List<ResourceLocation>> encoded = new LinkedHashMap<>();
+						if (map != null) {
+							for (Map.Entry<UUID, Set<ResourceLocation>> entry : map.entrySet()) {
+								encoded.put(entry.getKey(), List.copyOf(entry.getValue()));
+							}
+						}
+						return encoded;
+					}
+			);
+
 	public static final Codec<PlayerQuestData> CODEC = RecordCodecBuilder.create(instance -> instance.group(
 			Codec.INT.optionalFieldOf("reputation", 0).forGetter(PlayerQuestData::getReputation),
 			Codec.INT.optionalFieldOf("rank", 1).forGetter(PlayerQuestData::getRank),
@@ -20,7 +46,8 @@ public final class PlayerQuestData {
 			Codec.unboundedMap(ResourceLocation.CODEC, Codec.INT).optionalFieldOf("completed_counts", Map.of()).forGetter(PlayerQuestData::getCompletedCounts),
 			Codec.unboundedMap(ResourceLocation.CODEC, Codec.LONG).optionalFieldOf("cooldowns", Map.of()).forGetter(PlayerQuestData::getCooldowns),
 			ResourceLocation.CODEC.optionalFieldOf("pinned_quest_id").forGetter(PlayerQuestData::getPinnedQuestId),
-			Codec.INT.optionalFieldOf("offer_rotation_nonce", 0).forGetter(PlayerQuestData::getOfferRotationNonce)
+			Codec.INT.optionalFieldOf("offer_rotation_nonce", 0).forGetter(PlayerQuestData::getOfferRotationNonce),
+			CHIEF_CONTRACTS_CODEC.optionalFieldOf("completed_chief_contracts", Map.of()).forGetter(PlayerQuestData::getCompletedChiefContracts)
 	).apply(instance, PlayerQuestData::new));
 
 	private int reputation;
@@ -30,9 +57,10 @@ public final class PlayerQuestData {
 	private final Map<ResourceLocation, Long> cooldowns;
 	private Optional<ResourceLocation> pinnedQuestId;
 	private int offerRotationNonce;
+	private final Map<UUID, Set<ResourceLocation>> completedChiefContracts;
 
 	public PlayerQuestData() {
-		this(0, 1, List.of(), Map.of(), Map.of(), Optional.empty(), 0);
+		this(0, 1, List.of(), Map.of(), Map.of(), Optional.empty(), 0, Map.of());
 	}
 
 	public PlayerQuestData(
@@ -43,7 +71,7 @@ public final class PlayerQuestData {
 			Map<ResourceLocation, Long> cooldowns,
 			Optional<ResourceLocation> pinnedQuestId
 	) {
-		this(reputation, rank, activeQuests, completedCounts, cooldowns, pinnedQuestId, 0);
+		this(reputation, rank, activeQuests, completedCounts, cooldowns, pinnedQuestId, 0, Map.of());
 	}
 
 	public PlayerQuestData(
@@ -54,6 +82,19 @@ public final class PlayerQuestData {
 			Map<ResourceLocation, Long> cooldowns,
 			Optional<ResourceLocation> pinnedQuestId,
 			int offerRotationNonce
+	) {
+		this(reputation, rank, activeQuests, completedCounts, cooldowns, pinnedQuestId, offerRotationNonce, Map.of());
+	}
+
+	public PlayerQuestData(
+			int reputation,
+			int rank,
+			List<ActiveQuest> activeQuests,
+			Map<ResourceLocation, Integer> completedCounts,
+			Map<ResourceLocation, Long> cooldowns,
+			Optional<ResourceLocation> pinnedQuestId,
+			int offerRotationNonce,
+			Map<UUID, Set<ResourceLocation>> completedChiefContracts
 	) {
 		this.reputation = Math.max(0, reputation);
 		this.rank = AdventurerRank.fromReputation(this.reputation).getLevel();
@@ -67,6 +108,14 @@ public final class PlayerQuestData {
 		this.cooldowns = cooldowns == null ? new LinkedHashMap<>() : new LinkedHashMap<>(cooldowns);
 		this.pinnedQuestId = pinnedQuestId == null ? Optional.empty() : pinnedQuestId;
 		this.offerRotationNonce = Math.max(0, offerRotationNonce);
+		this.completedChiefContracts = new LinkedHashMap<>();
+		if (completedChiefContracts != null) {
+			for (Map.Entry<UUID, Set<ResourceLocation>> entry : completedChiefContracts.entrySet()) {
+				if (entry.getKey() != null && entry.getValue() != null) {
+					this.completedChiefContracts.put(entry.getKey(), new LinkedHashSet<>(entry.getValue()));
+				}
+			}
+		}
 	}
 
 	public int getReputation() {
@@ -181,6 +230,33 @@ public final class PlayerQuestData {
 		this.offerRotationNonce++;
 	}
 
+	public Map<UUID, Set<ResourceLocation>> getCompletedChiefContracts() {
+		return completedChiefContracts;
+	}
+
+	public Set<ResourceLocation> getCompletedChiefContractsFor(UUID chiefUuid) {
+		if (chiefUuid == null) {
+			return Collections.emptySet();
+		}
+		Set<ResourceLocation> completed = completedChiefContracts.get(chiefUuid);
+		return completed == null ? Collections.emptySet() : Collections.unmodifiableSet(completed);
+	}
+
+	public boolean hasCompletedChiefContract(UUID chiefUuid, ResourceLocation questId) {
+		if (chiefUuid == null || questId == null) {
+			return false;
+		}
+		Set<ResourceLocation> completed = completedChiefContracts.get(chiefUuid);
+		return completed != null && completed.contains(questId);
+	}
+
+	public void markChiefContractCompleted(UUID chiefUuid, ResourceLocation questId) {
+		if (chiefUuid == null || questId == null) {
+			return;
+		}
+		completedChiefContracts.computeIfAbsent(chiefUuid, k -> new LinkedHashSet<>()).add(questId);
+	}
+
 	/**
 	 * Safely removes orphaned references to quests that no longer exist in the active catalog
 	 * (for example, dynamic compat_* contracts belonging to an uninstalled external mod).
@@ -195,7 +271,9 @@ public final class PlayerQuestData {
 		Iterator<ActiveQuest> activeIt = activeQuests.iterator();
 		while (activeIt.hasNext()) {
 			ActiveQuest active = activeIt.next();
-			if (!validQuestIds.contains(active.getQuestId())) {
+			ResourceLocation id = active.getQuestId();
+			// Preserve on-demand Village Chief SPECIAL contracts across server restarts
+			if (!validQuestIds.contains(id) && !id.getPath().startsWith("special_dyn_")) {
 				activeIt.remove();
 				purged++;
 			}
@@ -220,7 +298,8 @@ public final class PlayerQuestData {
 
 		if (pinnedQuestId.isPresent()) {
 			ResourceLocation pinned = pinnedQuestId.get();
-			if (!validQuestIds.contains(pinned) || !hasActiveQuest(pinned)) {
+			boolean missingNonSpecial = !validQuestIds.contains(pinned) && !pinned.getPath().startsWith("special_dyn_");
+			if (missingNonSpecial || !hasActiveQuest(pinned)) {
 				pinnedQuestId = activeQuests.isEmpty()
 						? Optional.empty()
 						: Optional.of(activeQuests.get(0).getQuestId());
@@ -239,6 +318,7 @@ public final class PlayerQuestData {
 		this.cooldowns.clear();
 		this.pinnedQuestId = Optional.empty();
 		this.offerRotationNonce = 0;
+		this.completedChiefContracts.clear();
 	}
 
 	public PlayerQuestData copy() {
@@ -249,7 +329,8 @@ public final class PlayerQuestData {
 				completedCounts,
 				cooldowns,
 				pinnedQuestId,
-				offerRotationNonce
+				offerRotationNonce,
+				completedChiefContracts
 		);
 	}
 }

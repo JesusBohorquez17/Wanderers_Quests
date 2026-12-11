@@ -1,0 +1,29 @@
+{
+	"id": "wanderers_quests:rare_craft_sticky_pistons",
+	"rarity": "RARE",
+	"min_rank": 3,
+	"archetype": "gatherer",
+	"title_key": "quest.wanderers_quests.rare_craft_sticky_pistons.title",
+	"description_key": "quest.wanderers_quests.rare_craft_sticky_pistons.desc",
+	"objectives": [
+		{
+			"type": "CRAFT_ITEM",
+			"target": "minecraft:sticky_piston",
+			"count": 4
+		}
+	],
+	"rewards": {
+		"xp": 250,
+		"reputation": 60,
+		"items": [
+			{
+				"id": "minecraft:emerald",
+				"count": 12
+			},
+			{
+				"id": "minecraft:redstone",
+				"count": 16
+			}
+		]
+	}
+}

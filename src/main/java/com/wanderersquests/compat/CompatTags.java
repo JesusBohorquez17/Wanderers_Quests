@@ -4,8 +4,10 @@ import com.wanderersquests.WanderersQuestsMod;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.BiomeTags;
+import net.minecraft.tags.ItemTags;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.level.biome.Biome;
 
 public final class CompatTags {
@@ -36,6 +38,20 @@ public final class CompatTags {
 			TagKey.create(Registries.BIOME, ResourceLocation.fromNamespaceAndPath("c", "is_magical"));
 	public static final TagKey<Biome> IS_UNDERGROUND_C =
 			TagKey.create(Registries.BIOME, ResourceLocation.fromNamespaceAndPath("c", "is_underground"));
+
+	// Item tags for Milestone 4 dynamic Village Chief reward scanning
+	public static final TagKey<Item> CHIEF_RARE_REWARDS =
+			TagKey.create(Registries.ITEM, WanderersQuestsMod.id("chief_rare_rewards"));
+	public static final TagKey<Item> CHIEF_REWARD_BLACKLIST =
+			TagKey.create(Registries.ITEM, WanderersQuestsMod.id("chief_reward_blacklist"));
+	public static final TagKey<Item> SWORDS = ItemTags.SWORDS;
+	public static final TagKey<Item> AXES = ItemTags.AXES;
+	public static final TagKey<Item> COMMON_MELEE_WEAPONS =
+			TagKey.create(Registries.ITEM, ResourceLocation.fromNamespaceAndPath("c", "tools/melee_weapon"));
+	public static final TagKey<Item> COMMON_RANGED_WEAPONS =
+			TagKey.create(Registries.ITEM, ResourceLocation.fromNamespaceAndPath("c", "tools/ranged_weapon"));
+	public static final TagKey<Item> COMMON_ARMORS =
+			TagKey.create(Registries.ITEM, ResourceLocation.fromNamespaceAndPath("c", "armors"));
 
 	private CompatTags() {
 	}

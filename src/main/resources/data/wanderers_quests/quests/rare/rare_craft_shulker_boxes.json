@@ -1,0 +1,29 @@
+{
+	"id": "wanderers_quests:rare_craft_shulker_boxes",
+	"rarity": "RARE",
+	"min_rank": 3,
+	"archetype": "gatherer",
+	"title_key": "quest.wanderers_quests.rare_craft_shulker_boxes.title",
+	"description_key": "quest.wanderers_quests.rare_craft_shulker_boxes.desc",
+	"objectives": [
+		{
+			"type": "CRAFT_ITEM",
+			"target": "#c:shulker_boxes",
+			"count": 2
+		}
+	],
+	"rewards": {
+		"xp": 290,
+		"reputation": 60,
+		"items": [
+			{
+				"id": "minecraft:emerald",
+				"count": 15
+			},
+			{
+				"id": "minecraft:golden_apple",
+				"count": 1
+			}
+		]
+	}
+}

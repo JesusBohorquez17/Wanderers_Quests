@@ -3,6 +3,8 @@ package com.wanderersquests.quest;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+import com.wanderersquests.config.ModConfig;
+import com.wanderersquests.entity.NpcArchetype;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
@@ -25,14 +27,17 @@ public record QuestDefinition(
 		List<QuestObjective> objectives,
 		QuestReward rewards,
 		Optional<String> sourceModId,
-		Optional<String> dynamicTitleArg
+		Optional<String> dynamicTitleArg,
+		int specialTier
 ) {
 	public static final Set<String> VALID_ARCHETYPES = Set.of(
 			"any",
 			"explorer",
 			"hunter",
+			"gatherer",
 			"cartographer",
-			"merchant"
+			"merchant",
+			"village_chief"
 	);
 
 	private static final Codec<String> ARCHETYPE_CODEC = Codec.STRING.comapFlatMap(
@@ -66,7 +71,8 @@ public record QuestDefinition(
 			OBJECTIVES_CODEC.fieldOf("objectives").forGetter(QuestDefinition::objectives),
 			QuestReward.CODEC.fieldOf("rewards").forGetter(QuestDefinition::rewards),
 			Codec.STRING.optionalFieldOf("source_mod_id").forGetter(QuestDefinition::sourceModId),
-			Codec.STRING.optionalFieldOf("dynamic_title_arg").forGetter(QuestDefinition::dynamicTitleArg)
+			Codec.STRING.optionalFieldOf("dynamic_title_arg").forGetter(QuestDefinition::dynamicTitleArg),
+			Codec.intRange(0, 3).optionalFieldOf("special_tier", 0).forGetter(QuestDefinition::specialTier)
 	).apply(instance, QuestDefinition::new));
 
 	public QuestDefinition(
@@ -79,7 +85,22 @@ public record QuestDefinition(
 			List<QuestObjective> objectives,
 			QuestReward rewards
 	) {
-		this(id, rarity, minRank, archetype, titleKey, descriptionKey, objectives, rewards, Optional.empty(), Optional.empty());
+		this(id, rarity, minRank, archetype, titleKey, descriptionKey, objectives, rewards, Optional.empty(), Optional.empty(), 0);
+	}
+
+	public QuestDefinition(
+			ResourceLocation id,
+			QuestRarity rarity,
+			int minRank,
+			String archetype,
+			String titleKey,
+			String descriptionKey,
+			List<QuestObjective> objectives,
+			QuestReward rewards,
+			Optional<String> sourceModId,
+			Optional<String> dynamicTitleArg
+	) {
+		this(id, rarity, minRank, archetype, titleKey, descriptionKey, objectives, rewards, sourceModId, dynamicTitleArg, 0);
 	}
 
 	public QuestDefinition {
@@ -87,6 +108,7 @@ public record QuestDefinition(
 		objectives = List.copyOf(objectives);
 		sourceModId = normalizeOptional(sourceModId);
 		dynamicTitleArg = normalizeOptional(dynamicTitleArg);
+		specialTier = Math.max(0, Math.min(3, specialTier));
 	}
 
 	private static Optional<String> normalizeOptional(Optional<String> raw) {
@@ -99,6 +121,14 @@ public record QuestDefinition(
 
 	public boolean isExternalCompat() {
 		return sourceModId.isPresent();
+	}
+
+	public boolean isSpecial() {
+		return rarity == QuestRarity.SPECIAL;
+	}
+
+	public Optional<SpecialDifficultyTier> getSpecialTierEnum() {
+		return SpecialDifficultyTier.fromLevel(specialTier);
 	}
 
 	public MutableComponent getTitle() {
@@ -147,7 +177,7 @@ public record QuestDefinition(
 					"structure." + targetId.getNamespace() + "." + targetId.getPath().replace('/', '.'),
 					humanizeIdentifier(targetId.getPath())
 			));
-			case COLLECT_ITEM -> Optional.of(BuiltInRegistries.ITEM.getOptional(targetId)
+			case COLLECT_ITEM, CRAFT_ITEM -> Optional.of(BuiltInRegistries.ITEM.getOptional(targetId)
 					.map(item -> item.getDefaultInstance().getHoverName())
 					.orElseGet(() -> Component.literal(humanizeIdentifier(targetId.getPath()))));
 		};
@@ -188,23 +218,18 @@ public record QuestDefinition(
 			return true;
 		}
 		String normalizedNpc = npcArchetype.trim().toLowerCase(Locale.ROOT);
-		if ("any".equals(normalizedNpc) || "explorer".equals(normalizedNpc)) {
+		if ("any".equals(normalizedNpc)) {
 			return true;
 		}
-		if (normalizedNpc.equals(this.archetype)) {
-			return true;
+
+		Optional<NpcArchetype> resolvedRole = NpcArchetype.fromId(normalizedNpc);
+		if (ModConfig.get().strictNpcSpecialization && resolvedRole.isPresent()) {
+			return resolvedRole.get().matchesQuestStrictly(this);
 		}
-		if (!"any".equals(this.archetype)) {
-			return false;
+
+		if (resolvedRole.isPresent()) {
+			return resolvedRole.get().matchesQuestStrictly(this) || "any".equals(this.archetype);
 		}
-		return switch (normalizedNpc) {
-			case "hunter" -> objectives.stream().anyMatch(obj ->
-					obj.type() == ObjectiveType.KILL_ENTITY || obj.type() == ObjectiveType.KILL_BOSS);
-			case "cartographer" -> objectives.stream().anyMatch(obj ->
-					obj.type() == ObjectiveType.VISIT_BIOME || obj.type() == ObjectiveType.VISIT_STRUCTURE);
-			case "merchant" -> objectives.stream().anyMatch(obj ->
-					obj.type() == ObjectiveType.COLLECT_ITEM);
-			default -> true;
-		};
+		return true;
 	}
 }

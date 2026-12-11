@@ -1,0 +1,33 @@
+{
+	"id": "wanderers_quests:legendary_craft_mace",
+	"rarity": "LEGENDARY",
+	"min_rank": 5,
+	"archetype": "gatherer",
+	"title_key": "quest.wanderers_quests.legendary_craft_mace.title",
+	"description_key": "quest.wanderers_quests.legendary_craft_mace.desc",
+	"objectives": [
+		{
+			"type": "CRAFT_ITEM",
+			"target": "minecraft:mace",
+			"count": 1
+		}
+	],
+	"rewards": {
+		"xp": 1200,
+		"reputation": 400,
+		"items": [
+			{
+				"id": "minecraft:emerald",
+				"count": 60
+			},
+			{
+				"id": "minecraft:netherite_ingot",
+				"count": 1
+			},
+			{
+				"id": "minecraft:enchanted_golden_apple",
+				"count": 1
+			}
+		]
+	}
+}

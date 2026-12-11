@@ -1,0 +1,29 @@
+{
+	"id": "wanderers_quests:uncommon_craft_anvils",
+	"rarity": "UNCOMMON",
+	"min_rank": 2,
+	"archetype": "gatherer",
+	"title_key": "quest.wanderers_quests.uncommon_craft_anvils.title",
+	"description_key": "quest.wanderers_quests.uncommon_craft_anvils.desc",
+	"objectives": [
+		{
+			"type": "CRAFT_ITEM",
+			"target": "minecraft:anvil",
+			"count": 2
+		}
+	],
+	"rewards": {
+		"xp": 140,
+		"reputation": 25,
+		"items": [
+			{
+				"id": "minecraft:emerald",
+				"count": 7
+			},
+			{
+				"id": "minecraft:iron_ingot",
+				"count": 6
+			}
+		]
+	}
+}

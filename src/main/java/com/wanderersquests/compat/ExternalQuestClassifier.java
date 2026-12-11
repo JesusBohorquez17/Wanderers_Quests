@@ -366,7 +366,7 @@ public final class ExternalQuestClassifier {
 			case COMMON -> QuestRarity.UNCOMMON;
 			case UNCOMMON -> QuestRarity.RARE;
 			case RARE, EPIC -> QuestRarity.EPIC;
-			case LEGENDARY -> QuestRarity.LEGENDARY;
+			case LEGENDARY, SPECIAL -> rarity;
 		};
 	}
 

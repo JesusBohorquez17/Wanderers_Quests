@@ -7,6 +7,8 @@ import com.mojang.serialization.DataResult;
 import com.mojang.serialization.JsonOps;
 import com.wanderersquests.WanderersQuestsMod;
 import com.wanderersquests.compat.DynamicModQuestGenerator;
+import com.wanderersquests.compat.DynamicRewardScanner;
+import com.wanderersquests.compat.DynamicSpecialQuestGenerator;
 import com.wanderersquests.config.ModConfig;
 import net.fabricmc.fabric.api.resource.ResourceManagerHelper;
 import net.fabricmc.fabric.api.resource.SimpleSynchronousResourceReloadListener;
@@ -31,6 +33,7 @@ public final class QuestManager implements SimpleSynchronousResourceReloadListen
 	private static final String QUESTS_DIRECTORY = "quests";
 
 	private volatile Map<ResourceLocation, QuestDefinition> staticQuests = Collections.emptyMap();
+	private volatile Map<ResourceLocation, QuestDefinition> dynamicSpecialQuests = Collections.emptyMap();
 	private volatile Map<ResourceLocation, QuestDefinition> quests = Collections.emptyMap();
 	private volatile DynamicModQuestGenerator.GenerationReport lastCompatReport =
 			DynamicModQuestGenerator.GenerationReport.empty(true);
@@ -89,16 +92,28 @@ public final class QuestManager implements SimpleSynchronousResourceReloadListen
 		}
 
 		this.staticQuests = Collections.unmodifiableMap(loaded);
+		this.dynamicSpecialQuests = Collections.emptyMap();
 		this.quests = this.staticQuests;
 		this.lastCompatReport = DynamicModQuestGenerator.GenerationReport.empty(ModConfig.get().enableExternalModQuests);
 		WanderersQuestsMod.LOGGER.info("Loaded {} static quest definitions.", this.staticQuests.size());
 		return this.staticQuests.size();
 	}
 
+	public void clearDynamicState() {
+		this.dynamicSpecialQuests = Collections.emptyMap();
+		this.quests = this.staticQuests;
+		this.lastCompatReport = DynamicModQuestGenerator.GenerationReport.empty(ModConfig.get().enableExternalModQuests);
+	}
+
 	public int regenerateExternalQuests(MinecraftServer server) {
 		ModConfig config = ModConfig.get();
+		// Always discard previous dynamic SPECIAL definitions so no ItemStack retains a stale RegistryAccess
+		this.dynamicSpecialQuests = Collections.emptyMap();
+
 		DynamicModQuestGenerator.GenerationReport report =
 				DynamicModQuestGenerator.generate(server, this.staticQuests.values(), config);
+		DynamicRewardScanner.scanAndCache(config);
+		DynamicSpecialQuestGenerator.scanAndCachePool(server, config);
 
 		Map<ResourceLocation, QuestDefinition> combined = new LinkedHashMap<>(this.staticQuests);
 		for (QuestDefinition dynamicDef : report.quests()) {
@@ -114,6 +129,30 @@ public final class QuestManager implements SimpleSynchronousResourceReloadListen
 				report.detectedModsCount()
 		);
 		return this.quests.size();
+	}
+
+	/**
+	 * Registers dynamically synthesized SPECIAL contracts in memory (no JSON files on disk)
+	 * so QuestManager and SyncQuestDefinitionsPayload can resolve and sync them to clients.
+	 */
+	public void registerDynamicSpecialQuests(Collection<QuestDefinition> specialQuests) {
+		if (specialQuests == null || specialQuests.isEmpty()) {
+			return;
+		}
+		Map<ResourceLocation, QuestDefinition> updatedSpecials = new LinkedHashMap<>(this.dynamicSpecialQuests);
+		Map<ResourceLocation, QuestDefinition> combined = new LinkedHashMap<>(this.quests);
+		for (QuestDefinition def : specialQuests) {
+			if (def != null && def.isSpecial()) {
+				updatedSpecials.put(def.id(), def);
+				combined.put(def.id(), def);
+			}
+		}
+		this.dynamicSpecialQuests = Collections.unmodifiableMap(updatedSpecials);
+		this.quests = Collections.unmodifiableMap(combined);
+	}
+
+	public int getSpecialQuestCount() {
+		return dynamicSpecialQuests.size();
 	}
 
 	public int getStaticQuestCount() {

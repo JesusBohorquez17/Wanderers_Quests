@@ -248,7 +248,7 @@ public final class DynamicModQuestGenerator {
 					case KILL_BOSS -> bossCount++;
 					case VISIT_BIOME -> biomeCount++;
 					case VISIT_STRUCTURE -> structureCount++;
-					case COLLECT_ITEM -> {
+					case COLLECT_ITEM, CRAFT_ITEM -> {
 					}
 				}
 			}

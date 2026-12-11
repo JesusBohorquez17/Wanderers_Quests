@@ -300,10 +300,18 @@ public class QuestJournalScreen extends Screen {
 			ActiveQuest active = activeList.get(idx);
 			Optional<QuestDefinition> optionalDef = ClientQuestCache.getDefinition(active.getQuestId());
 
+			boolean isSpecial = optionalDef.map(QuestDefinition::isSpecial).orElse(false);
 			int rarityColor = optionalDef.map(def -> 0xFF000000 | def.rarity().getColorHex()).orElse(0xFFB0B0B0);
-			graphics.fill(cardLeft, cardY, cardLeft + cardWidth, cardY + ACTIVE_CARD_HEIGHT, 0xD81B202B);
-			graphics.renderOutline(cardLeft, cardY, cardWidth, ACTIVE_CARD_HEIGHT, rarityColor);
-			graphics.fill(cardLeft + 1, cardY + 1, cardLeft + 4, cardY + ACTIVE_CARD_HEIGHT - 1, rarityColor);
+			if (isSpecial) {
+				graphics.fill(cardLeft, cardY, cardLeft + cardWidth, cardY + ACTIVE_CARD_HEIGHT, 0xE628111B);
+				graphics.renderOutline(cardLeft, cardY, cardWidth, ACTIVE_CARD_HEIGHT, 0xFFD4A037);
+				graphics.renderOutline(cardLeft + 1, cardY + 1, cardWidth - 2, ACTIVE_CARD_HEIGHT - 2, 0xFFF5D06B);
+				graphics.fill(cardLeft + 2, cardY + 2, cardLeft + 5, cardY + ACTIVE_CARD_HEIGHT - 2, 0xFFFF2E63);
+			} else {
+				graphics.fill(cardLeft, cardY, cardLeft + cardWidth, cardY + ACTIVE_CARD_HEIGHT, 0xD81B202B);
+				graphics.renderOutline(cardLeft, cardY, cardWidth, ACTIVE_CARD_HEIGHT, rarityColor);
+				graphics.fill(cardLeft + 1, cardY + 1, cardLeft + 4, cardY + ACTIVE_CARD_HEIGHT - 1, rarityColor);
+			}
 
 			boolean isPinned = data.getPinnedQuestId().isPresent()
 					&& data.getPinnedQuestId().get().equals(active.getQuestId());
@@ -389,6 +397,16 @@ public class QuestJournalScreen extends Screen {
 					tip.add(headerTitle);
 				}
 				tip.add(QuestTextFormatter.formatQuestDescription(def).withStyle(ChatFormatting.GRAY));
+				if (def.isSpecial() && def.getSpecialTierEnum().isPresent()) {
+					var tier = def.getSpecialTierEnum().get();
+					tip.add(tier.getDisplayName());
+					if (data.getRank() < tier.getSuggestedRank()) {
+						tip.add(Component.translatable(
+								"gui.wanderers_quests.special.danger_warning",
+								tier.getSuggestedRank()
+						).withStyle(ChatFormatting.RED, ChatFormatting.BOLD));
+					}
+				}
 				for (int o = 0; o < def.objectives().size(); o++) {
 					QuestObjective obj = def.objectives().get(o);
 					int cur = active.getProgress(o);

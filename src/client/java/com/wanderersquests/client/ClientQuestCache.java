@@ -1,6 +1,8 @@
 package com.wanderersquests.client;
 
+import com.wanderersquests.compat.DynamicSpecialQuestGenerator;
 import com.wanderersquests.config.ModConfig;
+import com.wanderersquests.entity.NpcArchetype;
 import com.wanderersquests.network.payload.OpenNpcScreenPayload;
 import com.wanderersquests.progression.ActiveQuest;
 import com.wanderersquests.progression.PlayerQuestData;
@@ -14,6 +16,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.function.Consumer;
 
 public final class ClientQuestCache {
@@ -79,16 +82,28 @@ public final class ClientQuestCache {
 	}
 
 	public static boolean hasReadyToTurnInQuest(String npcArchetype) {
+		return hasReadyToTurnInQuest(npcArchetype, null);
+	}
+
+	public static boolean hasReadyToTurnInQuest(String npcArchetype, UUID npcUuid) {
 		boolean allowAnyNpc = ModConfig.get().allowTurnInAtAnyNpc;
+		boolean isChief = NpcArchetype.fromId(npcArchetype).map(NpcArchetype::isVillageChief).orElse(false);
+
 		for (ActiveQuest active : playerData.getActiveQuests()) {
 			if (!active.isReadyToTurnIn()) {
 				continue;
 			}
-			if (allowAnyNpc) {
-				return true;
+			Optional<QuestDefinition> defOpt = getDefinition(active.getQuestId());
+			if (defOpt.isPresent() && defOpt.get().isSpecial()) {
+				if (isChief && DynamicSpecialQuestGenerator.isSpecialQuestOwnedByNpc(active.getQuestId(), npcUuid)) {
+					return true;
+				}
+				continue;
 			}
-			Optional<QuestDefinition> def = getDefinition(active.getQuestId());
-			if (def.isEmpty() || def.get().matchesNpcArchetype(npcArchetype)) {
+			if (isChief) {
+				continue;
+			}
+			if (allowAnyNpc || defOpt.isEmpty() || defOpt.get().matchesNpcArchetype(npcArchetype)) {
 				return true;
 			}
 		}
@@ -96,13 +111,33 @@ public final class ClientQuestCache {
 	}
 
 	public static boolean hasAcceptableQuest(String npcArchetype, long clientGameTime) {
+		return hasAcceptableQuest(npcArchetype, null, clientGameTime);
+	}
+
+	public static boolean hasAcceptableQuest(String npcArchetype, UUID npcUuid, long clientGameTime) {
 		if (playerData.getActiveQuests().size() >= playerData.getAdventurerRank().getMaxActiveQuests()) {
 			return false;
 		}
+		Optional<NpcArchetype> specialist = NpcArchetype.fromId(npcArchetype);
+		if (specialist.isPresent() && specialist.get().isVillageChief()) {
+			if (npcUuid == null || playerData.getRank() < ModConfig.get().villageChiefMinRank) {
+				return false;
+			}
+			int batchSize = DynamicSpecialQuestGenerator.computeChiefBatchSize(npcUuid, ModConfig.get());
+			return playerData.getCompletedChiefContractsFor(npcUuid).size() < batchSize;
+		}
+
+		boolean strict = ModConfig.get().strictNpcSpecialization;
 		for (QuestDefinition def : definitions.values()) {
+			if (def.isSpecial()) {
+				continue;
+			}
 			if (def.minRank() <= playerData.getRank()
 					&& !playerData.hasActiveQuest(def.id())
 					&& !playerData.isOnCooldown(def.id(), clientGameTime)) {
+				if (strict && specialist.isPresent() && !specialist.get().matchesQuestStrictly(def)) {
+					continue;
+				}
 				return true;
 			}
 		}

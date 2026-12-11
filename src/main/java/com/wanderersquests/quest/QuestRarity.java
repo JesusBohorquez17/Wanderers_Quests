@@ -15,7 +15,8 @@ public enum QuestRarity {
 	UNCOMMON("uncommon", 0x55FF55, ChatFormatting.GREEN, 2, 25, 120),
 	RARE("rare", 0x5555FF, ChatFormatting.BLUE, 3, 60, 250),
 	EPIC("epic", 0xAA00AA, ChatFormatting.DARK_PURPLE, 4, 150, 500),
-	LEGENDARY("legendary", 0xFFAA00, ChatFormatting.GOLD, 5, 400, 1200);
+	LEGENDARY("legendary", 0xFFAA00, ChatFormatting.GOLD, 5, 400, 1200),
+	SPECIAL("special", 0xFF2E63, ChatFormatting.LIGHT_PURPLE, 1, 200, 1200);
 
 	public static final Codec<QuestRarity> CODEC = Codec.STRING.comapFlatMap(
 			value -> fromString(value)
@@ -62,6 +63,10 @@ public enum QuestRarity {
 
 	public int getBaseXp() {
 		return baseXp;
+	}
+
+	public boolean isSpecial() {
+		return this == SPECIAL;
 	}
 
 	public String getTranslationKey() {

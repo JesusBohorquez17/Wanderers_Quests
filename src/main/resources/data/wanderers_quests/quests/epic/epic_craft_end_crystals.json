@@ -1,0 +1,33 @@
+{
+	"id": "wanderers_quests:epic_craft_end_crystals",
+	"rarity": "EPIC",
+	"min_rank": 4,
+	"archetype": "gatherer",
+	"title_key": "quest.wanderers_quests.epic_craft_end_crystals.title",
+	"description_key": "quest.wanderers_quests.epic_craft_end_crystals.desc",
+	"objectives": [
+		{
+			"type": "CRAFT_ITEM",
+			"target": "minecraft:end_crystal",
+			"count": 4
+		}
+	],
+	"rewards": {
+		"xp": 520,
+		"reputation": 150,
+		"items": [
+			{
+				"id": "minecraft:emerald",
+				"count": 28
+			},
+			{
+				"id": "minecraft:diamond",
+				"count": 2
+			},
+			{
+				"id": "minecraft:experience_bottle",
+				"count": 8
+			}
+		]
+	}
+}

@@ -2,6 +2,25 @@
 
 Todos los cambios notables de este proyecto se documentan en este archivo.
 
+## [1.3.0] — 2026-12-10
+
+### Añadido
+- **Especialización estricta de NPCs del Gremio:** los contratistas se dividen en 3 disciplinas cerradas sin mezcla de categorías (`strictNpcSpecialization = true`), con identidad visual diferenciada (textura propia, color temático en placa y subtítulo de disciplina) y reparto equilibrado al generar campamentos (`explorer_camp`):
+  - **Cazador del Gremio (`hunter`):** solo contratos de combate y jefes (`KILL_ENTITY`, `KILL_BOSS`).
+  - **Cartógrafo del Gremio (`explorer`):** solo exploración de biomas y estructuras (`VISIT_BIOME`, `VISIT_STRUCTURE`; mapeo retroactivo desde `cartographer`).
+  - **Intendente del Gremio (`gatherer`):** solo recolección y fabricación (`COLLECT_ITEM`, `CRAFT_ITEM`; mapeo retroactivo desde `merchant`).
+- **Nuevo objetivo `CRAFT_ITEM` y 15 misiones base:** detección server-side mediante `ResultSlotMixin` con conteo exacto tanto en clic normal como en *Shift + Clic* (sin escaneo por tick), soporte de IDs concretos y `#tags` (`#c:chests/wooden`, `#c:shulker_boxes`), retención íntegra de los objetos fabricados al entregar y **15 nuevos contratos base** para el Intendente (llevando el catálogo base de 50 a **65 misiones**).
+- **Nuevo NPC raro — Jefe de la Aldea (`village_chief`):** aparición con probabilidad fija del **8 %** en aldeas del Overworld (`#minecraft:village`, priorizando la cercanía a `minecraft:bell`) evaluada una única vez por aldea (`VillageChiefSavedData`), lote determinístico e inmutable de **1 a 3 contratos** sin rotación diaria ni reemplazo, entrega exclusiva por `npcUuid`, seguimiento individual por jugador (`completedChiefContracts`) y panel honorífico al completar todos sus decretos.
+- **Categoría `SPECIAL` 100 % dinámica y dificultad extrema:** categoría separada de `LEGENDARY` sin JSONs estáticos en disco, sintetizada en memoria por `DynamicSpecialQuestGenerator` a partir de registros vivos (Vanilla + mods externos) en 4 familias (*Jefes Apex*, *Purgas de Élite*, *Expediciones Ultra-Raras* y *Maestría Artesanal Extrema*), clasificada en **Tier I–III**, con estética Carmesí Real (`#FF2E63`) con doble borde dorado, aviso de Peligro Extremo para rangos bajos y exclusión fija de mobs vanilla sin spawn natural (`minecraft:giant`, `minecraft:illusioner`, `minecraft:zombie_horse`).
+- **Recompensas dinámicas *God-Roll* y Sets Completos Encantados:** `DynamicRewardScanner` + `DynamicRewardRoller` ensamblan paquetes en 3 capas: (1) armas/herramientas/armaduras raras de mods externos o endgame Vanilla encantadas al máximo —incluyendo modalidad de **Set Completo de 4 piezas encantadas** con agrupación automática de sets de mods externos—, (2) botín secundario potenciado (2–3 lotes) y (3) XP (`1,200–4,500`) y Reputación (`200–450`) escaladas por Tier, sincronizados como `ItemStack` reales con brillo y tooltips nativos en `NpcContractScreen`.
+- **Nuevos comandos y configuración:** `/quests spawn <hunter|explorer|gatherer|village_chief>`, `/quests compat special [preview]`, `/quests compat rewards [mod_id]` y nuevas claves retrocompatibles en `config/wanderers_quests.json` (`strictNpcSpecialization`, `enableVillageChief`, `villageChiefSpawnChance`, `villageChiefMinQuests`, `villageChiefMaxQuests`, `villageChiefMinRank`, `enableDynamicRareRewards`, `chiefModdedRewardChance`, `chiefFullArmorSetChance`, `maxRewardAttackDamage`, `chiefRewardBlacklist`, `chiefRewardWhitelist`, `specialBossMinHealth`, `specialEliteMinHealth`, `specialStructureMinSpacing`), además de los tags de ítems `#wanderers_quests:chief_rare_rewards` y `#wanderers_quests:chief_reward_blacklist`.
+
+### Mejorado y Corregido
+- **Entrega segura de recompensas (`giveOrDropReward`):** todas las recompensas de ítems se dividen automáticamente respetando `maxStackSize`, se entregan sobre copias seguras, sueltan cualquier excedente como `ItemEntity` directamente a los pies del jugador (`player.getY() + 0.5`) cuando el inventario está lleno, sincronizan de inmediato el inventario (`setChanged()` + `broadcastChanges()`) y avisan por chat.
+- **Limpieza de cachés dinámicas y blindaje de red:** limpieza obligatoria en `SERVER_STARTING`, `SERVER_STOPPING`, `SERVER_STOPPED` y recargas, re-hidratación de Jefes cargados en `JOIN`/`reload` usando el `RegistryAccess` vivo, y saneamiento defensivo de `Holder<Enchantment>` en `SyncQuestDefinitionsPayload.encode` para prevenir `IllegalArgumentException` / `EncoderException` al cambiar de mundo o reconectar.
+
+---
+
 ## [1.2.1] — 2026-12-10
 
 ### Corregido

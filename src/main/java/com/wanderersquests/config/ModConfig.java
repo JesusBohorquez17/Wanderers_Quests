@@ -34,7 +34,24 @@ public final class ModConfig {
 	public double rewardXpMultiplier = 1.0;
 	public int explorationCheckIntervalTicks = 40;
 	public boolean allowTurnInAtAnyNpc = true;
+	public boolean strictNpcSpecialization = true;
 	public boolean hudEnabled = true;
+
+	// Special dynamic quests & Village Chief thresholds (v1.3.0)
+	public boolean enableVillageChief = true;
+	public double villageChiefSpawnChance = 0.08;
+	public int villageChiefMinQuests = 1;
+	public int villageChiefMaxQuests = 3;
+	public int villageChiefMinRank = 1;
+	public boolean enableDynamicRareRewards = true;
+	public double chiefModdedRewardChance = 0.75;
+	public double chiefFullArmorSetChance = 0.30;
+	public double maxRewardAttackDamage = 40.0;
+	public List<String> chiefRewardBlacklist = new ArrayList<>();
+	public List<String> chiefRewardWhitelist = new ArrayList<>();
+	public double specialBossMinHealth = 200.0;
+	public double specialEliteMinHealth = 45.0;
+	public int specialStructureMinSpacing = 36;
 
 	// Dynamic external mod compatibility (v1.2.0)
 	public boolean enableExternalModQuests = true;
@@ -119,6 +136,56 @@ public final class ModConfig {
 		}
 		if (Double.isNaN(rewardXpMultiplier) || Double.isInfinite(rewardXpMultiplier) || rewardXpMultiplier < 0.0) {
 			rewardXpMultiplier = 1.0;
+		}
+		if (Double.isNaN(villageChiefSpawnChance) || Double.isInfinite(villageChiefSpawnChance)) {
+			villageChiefSpawnChance = 0.08;
+		} else if (villageChiefSpawnChance < 0.0) {
+			villageChiefSpawnChance = 0.0;
+		} else if (villageChiefSpawnChance > 1.0) {
+			villageChiefSpawnChance = 1.0;
+		}
+		if (villageChiefMinQuests < 1) {
+			villageChiefMinQuests = 1;
+		} else if (villageChiefMinQuests > 5) {
+			villageChiefMinQuests = 5;
+		}
+		if (villageChiefMaxQuests < villageChiefMinQuests) {
+			villageChiefMaxQuests = villageChiefMinQuests;
+		} else if (villageChiefMaxQuests > 5) {
+			villageChiefMaxQuests = 5;
+		}
+		if (villageChiefMinRank < 1) {
+			villageChiefMinRank = 1;
+		} else if (villageChiefMinRank > 5) {
+			villageChiefMinRank = 5;
+		}
+		if (Double.isNaN(chiefModdedRewardChance) || Double.isInfinite(chiefModdedRewardChance)) {
+			chiefModdedRewardChance = 0.75;
+		} else if (chiefModdedRewardChance < 0.0) {
+			chiefModdedRewardChance = 0.0;
+		} else if (chiefModdedRewardChance > 1.0) {
+			chiefModdedRewardChance = 1.0;
+		}
+		if (Double.isNaN(chiefFullArmorSetChance) || Double.isInfinite(chiefFullArmorSetChance)) {
+			chiefFullArmorSetChance = 0.30;
+		} else if (chiefFullArmorSetChance < 0.0) {
+			chiefFullArmorSetChance = 0.0;
+		} else if (chiefFullArmorSetChance > 1.0) {
+			chiefFullArmorSetChance = 1.0;
+		}
+		if (Double.isNaN(maxRewardAttackDamage) || Double.isInfinite(maxRewardAttackDamage) || maxRewardAttackDamage < 1.0) {
+			maxRewardAttackDamage = 40.0;
+		}
+		chiefRewardBlacklist = sanitizeStringList(chiefRewardBlacklist);
+		chiefRewardWhitelist = sanitizeStringList(chiefRewardWhitelist);
+		if (Double.isNaN(specialBossMinHealth) || Double.isInfinite(specialBossMinHealth) || specialBossMinHealth < 20.0) {
+			specialBossMinHealth = 200.0;
+		}
+		if (Double.isNaN(specialEliteMinHealth) || Double.isInfinite(specialEliteMinHealth) || specialEliteMinHealth < 10.0) {
+			specialEliteMinHealth = 45.0;
+		}
+		if (specialStructureMinSpacing < 1) {
+			specialStructureMinSpacing = 36;
 		}
 		if (maxExternalQuestsPerMod < 0) {
 			maxExternalQuestsPerMod = 0;

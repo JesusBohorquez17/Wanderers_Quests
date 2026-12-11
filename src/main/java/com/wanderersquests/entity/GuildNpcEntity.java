@@ -64,6 +64,7 @@ public class GuildNpcEntity extends PathfinderMob {
 
 	@Nullable
 	private BlockPos homePos;
+	private boolean chiefBatchRegistered = false;
 
 	public GuildNpcEntity(EntityType<? extends PathfinderMob> entityType, Level level) {
 		super(entityType, level);
@@ -105,6 +106,13 @@ public class GuildNpcEntity extends PathfinderMob {
 			@Nullable SpawnGroupData spawnGroupData
 	) {
 		SpawnGroupData data = super.finalizeSpawn(level, difficulty, spawnType, spawnGroupData);
+		//? if >=1.21.2 {
+		/*if (spawnType == EntitySpawnReason.STRUCTURE) {*/
+		//?} else {
+		if (spawnType == MobSpawnType.STRUCTURE) {
+		//?}
+			this.setArchetype(NpcArchetype.pickBalancedForPosition(this.blockPosition()));
+		}
 		if (this.homePos == null) {
 			this.setHomePos(this.blockPosition());
 		}
@@ -115,8 +123,14 @@ public class GuildNpcEntity extends PathfinderMob {
 	@Override
 	public void tick() {
 		super.tick();
-		if (!this.level().isClientSide() && this.homePos == null) {
-			this.setHomePos(this.blockPosition());
+		if (!this.level().isClientSide()) {
+			if (this.homePos == null) {
+				this.setHomePos(this.blockPosition());
+			}
+			if (!this.chiefBatchRegistered && this.getArchetype().isVillageChief()) {
+				QuestService.ensureVillageChiefBatchRegistered(this.level().registryAccess(), this.getUUID());
+				this.chiefBatchRegistered = true;
+			}
 		}
 	}
 
@@ -143,7 +157,7 @@ public class GuildNpcEntity extends PathfinderMob {
 
 	@Override
 	protected Component getTypeName() {
-		return getArchetype().getDisplayName();
+		return getArchetype().getStyledDisplayName();
 	}
 
 	@Override
@@ -157,7 +171,7 @@ public class GuildNpcEntity extends PathfinderMob {
 		if (source.is(DamageTypes.GENERIC_KILL) || source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
 			return false;
 		}
-		if (ModConfig.get().npcInvulnerable) {
+		if (ModConfig.get().npcInvulnerable || getArchetype().isVillageChief()) {
 			return true;
 		}
 		return super.isInvulnerableTo(level, source);
@@ -168,7 +182,7 @@ public class GuildNpcEntity extends PathfinderMob {
 		if (source.is(DamageTypes.GENERIC_KILL) || source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
 			return false;
 		}
-		if (ModConfig.get().npcInvulnerable) {
+		if (ModConfig.get().npcInvulnerable || getArchetype().isVillageChief()) {
 			return true;
 		}
 		return super.isInvulnerableTo(source);
@@ -209,14 +223,17 @@ public class GuildNpcEntity extends PathfinderMob {
 					1.05F
 			);
 
-			List<ResourceLocation> offers = QuestService.generateOffers(
-					serverPlayer,
-					this.getArchetype().getId(),
-					this.getUUID()
-			);
+			List<ResourceLocation> offers = this.getArchetype().isVillageChief()
+					? QuestService.getOrGenerateVillageChiefOffers(serverPlayer, this.getUUID())
+					: QuestService.generateOffers(
+							serverPlayer,
+							this.getArchetype().getId(),
+							this.getUUID()
+					);
 			ModNetworking.sendOpenNpcScreen(
 					serverPlayer,
 					this.getId(),
+					this.getUUID(),
 					this.getArchetype().getId(),
 					this.getDisplayName(),
 					offers

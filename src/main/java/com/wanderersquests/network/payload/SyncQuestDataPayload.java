@@ -10,9 +10,12 @@ import net.minecraft.resources.ResourceLocation;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
 
 public record SyncQuestDataPayload(PlayerQuestData questData) implements CustomPacketPayload {
 	public static final CustomPacketPayload.Type<SyncQuestDataPayload> TYPE =
@@ -59,6 +62,17 @@ public record SyncQuestDataPayload(PlayerQuestData questData) implements CustomP
 		Optional<ResourceLocation> pinned = data.getPinnedQuestId();
 		buf.writeBoolean(pinned.isPresent());
 		pinned.ifPresent(buf::writeResourceLocation);
+
+		Map<UUID, Set<ResourceLocation>> chiefContracts = data.getCompletedChiefContracts();
+		buf.writeVarInt(chiefContracts.size());
+		for (Map.Entry<UUID, Set<ResourceLocation>> entry : chiefContracts.entrySet()) {
+			buf.writeUUID(entry.getKey());
+			Set<ResourceLocation> ids = entry.getValue();
+			buf.writeVarInt(ids.size());
+			for (ResourceLocation id : ids) {
+				buf.writeResourceLocation(id);
+			}
+		}
 	}
 
 	private static SyncQuestDataPayload decode(RegistryFriendlyByteBuf buf) {
@@ -95,13 +109,27 @@ public record SyncQuestDataPayload(PlayerQuestData questData) implements CustomP
 				? Optional.of(buf.readResourceLocation())
 				: Optional.empty();
 
+		int chiefMapSize = Math.min(MAX_COLLECTION_ENTRIES, Math.max(0, buf.readVarInt()));
+		Map<UUID, Set<ResourceLocation>> chiefContracts = new LinkedHashMap<>(chiefMapSize);
+		for (int i = 0; i < chiefMapSize; i++) {
+			UUID chiefUuid = buf.readUUID();
+			int setSize = Math.min(MAX_OBJECTIVES_PER_QUEST, Math.max(0, buf.readVarInt()));
+			Set<ResourceLocation> ids = new LinkedHashSet<>(setSize);
+			for (int j = 0; j < setSize; j++) {
+				ids.add(buf.readResourceLocation());
+			}
+			chiefContracts.put(chiefUuid, ids);
+		}
+
 		return new SyncQuestDataPayload(new PlayerQuestData(
 				reputation,
 				rank,
 				activeQuests,
 				completed,
 				cooldowns,
-				pinned
+				pinned,
+				0,
+				chiefContracts
 		));
 	}
 

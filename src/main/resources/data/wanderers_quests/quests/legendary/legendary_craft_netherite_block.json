@@ -1,0 +1,33 @@
+{
+	"id": "wanderers_quests:legendary_craft_netherite_block",
+	"rarity": "LEGENDARY",
+	"min_rank": 5,
+	"archetype": "gatherer",
+	"title_key": "quest.wanderers_quests.legendary_craft_netherite_block.title",
+	"description_key": "quest.wanderers_quests.legendary_craft_netherite_block.desc",
+	"objectives": [
+		{
+			"type": "CRAFT_ITEM",
+			"target": "minecraft:netherite_block",
+			"count": 1
+		}
+	],
+	"rewards": {
+		"xp": 1200,
+		"reputation": 400,
+		"items": [
+			{
+				"id": "minecraft:emerald",
+				"count": 60
+			},
+			{
+				"id": "minecraft:enchanted_golden_apple",
+				"count": 1
+			},
+			{
+				"id": "minecraft:experience_bottle",
+				"count": 16
+			}
+		]
+	}
+}

@@ -11,6 +11,7 @@ import java.util.Optional;
 public enum ObjectiveType {
 	KILL_ENTITY,
 	COLLECT_ITEM,
+	CRAFT_ITEM,
 	VISIT_BIOME,
 	VISIT_STRUCTURE,
 	KILL_BOSS;

@@ -1,0 +1,33 @@
+{
+	"id": "wanderers_quests:epic_craft_conduit",
+	"rarity": "EPIC",
+	"min_rank": 4,
+	"archetype": "gatherer",
+	"title_key": "quest.wanderers_quests.epic_craft_conduit.title",
+	"description_key": "quest.wanderers_quests.epic_craft_conduit.desc",
+	"objectives": [
+		{
+			"type": "CRAFT_ITEM",
+			"target": "minecraft:conduit",
+			"count": 1
+		}
+	],
+	"rewards": {
+		"xp": 500,
+		"reputation": 150,
+		"items": [
+			{
+				"id": "minecraft:emerald",
+				"count": 26
+			},
+			{
+				"id": "minecraft:diamond",
+				"count": 2
+			},
+			{
+				"id": "minecraft:golden_apple",
+				"count": 1
+			}
+		]
+	}
+}

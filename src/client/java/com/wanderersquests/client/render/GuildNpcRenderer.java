@@ -23,6 +23,8 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import org.joml.Matrix4f;
 
+import java.util.UUID;
+
 //? if >=1.21.2 {
 /*public class GuildNpcRenderer extends HumanoidMobRenderer<GuildNpcEntity, GuildNpcRenderer.GuildNpcRenderState, HumanoidModel<GuildNpcRenderer.GuildNpcRenderState>> {*/
 //?} else {
@@ -44,6 +46,7 @@ public class GuildNpcRenderer extends HumanoidMobRenderer<GuildNpcEntity, Player
 	//? if >=1.21.2 {
 	/*public static class GuildNpcRenderState extends HumanoidRenderState {
 		public NpcArchetype archetype = NpcArchetype.EXPLORER;
+		public UUID entityUuid = new UUID(0L, 0L);
 		public long levelGameTime = 0L;
 		public boolean hasVisibleNameTag = false;
 	}
@@ -57,6 +60,7 @@ public class GuildNpcRenderer extends HumanoidMobRenderer<GuildNpcEntity, Player
 	public void extractRenderState(GuildNpcEntity entity, GuildNpcRenderState state, float partialTicks) {
 		super.extractRenderState(entity, state, partialTicks);
 		state.archetype = entity.getArchetype();
+		state.entityUuid = entity.getUUID();
 		state.levelGameTime = entity.level().getGameTime();
 		state.hasVisibleNameTag = entity.isCustomNameVisible() || state.nameTag != null;
 	}
@@ -76,6 +80,7 @@ public class GuildNpcRenderer extends HumanoidMobRenderer<GuildNpcEntity, Player
 		super.render(state, poseStack, buffer, packedLight);
 		drawQuestStatusMarker(
 				state.archetype.getId(),
+				state.entityUuid,
 				state.levelGameTime,
 				state.distanceToCameraSq,
 				state.ageInTicks,
@@ -103,6 +108,7 @@ public class GuildNpcRenderer extends HumanoidMobRenderer<GuildNpcEntity, Player
 		super.render(entity, entityYaw, partialTicks, poseStack, buffer, packedLight);
 		drawQuestStatusMarker(
 				entity.getArchetype().getId(),
+				entity.getUUID(),
 				entity.level().getGameTime(),
 				this.entityRenderDispatcher.distanceToSqr(entity),
 				entity.tickCount + partialTicks,
@@ -116,6 +122,7 @@ public class GuildNpcRenderer extends HumanoidMobRenderer<GuildNpcEntity, Player
 
 	private void drawQuestStatusMarker(
 			String archetypeId,
+			UUID entityUuid,
 			long gameTime,
 			double distanceToCameraSqr,
 			float ageInTicks,
@@ -134,10 +141,10 @@ public class GuildNpcRenderer extends HumanoidMobRenderer<GuildNpcEntity, Player
 
 		String symbol;
 		int color;
-		if (ClientQuestCache.hasReadyToTurnInQuest(archetypeId)) {
+		if (ClientQuestCache.hasReadyToTurnInQuest(archetypeId, entityUuid)) {
 			symbol = "?";
 			color = COLOR_READY_GOLD;
-		} else if (ClientQuestCache.hasAcceptableQuest(archetypeId, gameTime)) {
+		} else if (ClientQuestCache.hasAcceptableQuest(archetypeId, entityUuid, gameTime)) {
 			symbol = "!";
 			color = COLOR_AVAILABLE_YELLOW;
 		} else {

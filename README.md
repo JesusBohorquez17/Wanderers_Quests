@@ -4,9 +4,9 @@
 
 ### Características principales
 
-- **Contratistas del Gremio (`wanderers_quests:guild_npc`):** NPCs persistentes con 4 arquetipos (`explorer`, `hunter`, `cartographer`, `merchant`), deambulación acotada a 8 bloques de su puesto (`homePos`), invulnerabilidad configurable e indicadores flotantes sobre su cabeza (`!` amarillo para contratos disponibles y `?` dorado para entregas listas).
-- **Generación de mundo (`wanderers_quests:explorer_camp`):** Campamentos de exploradores generados de forma natural en llanuras, bosques y taigas del Overworld con tienda de campaña, fogata, suministros y un Explorador del Gremio.
-- **Misiones Data-Driven en JSON + Compatibilidad Dinámica con Mods Externos:** Catálogo incluido de **50 misiones** (10 por cada nivel de rareza, incluyendo contratos multi-objetivo de 2 y 3 objetivos) ampliable mediante datapacks, más generación automática en servidor de contratos para mobs, jefes, biomas y estructuras de cualquier mod de Fabric instalado (con reparto equilibrado `50/50` frente a misiones base, cuota configurable `maxExternalOfferRatio`, insignia `[Mod]` en la UI y rotación diaria de **5 a 8 ofertas por NPC** según rango).
+- **Contratistas Especializados del Gremio y Jefe de la Aldea (`wanderers_quests:guild_npc`):** 3 especialistas con filtrado estricto (`hunter`, `explorer`, `gatherer`) repartidos de forma equilibrada en campamentos, más el raro **Jefe de la Aldea (`village_chief`)** con aparición del **8 %** en aldeas (`#minecraft:village`) y decretos exclusivos `SPECIAL`, invulnerabilidad configurable, deambulación acotada a `homePos` e indicadores flotantes (`!` / `?`).
+- **Generación de mundo (`wanderers_quests:explorer_camp` y detección de aldeas):** Campamentos de exploradores generados en llanuras, bosques y taigas del Overworld, y detección persistente única por aldea (`VillageChiefSavedData`) para el Jefe de la Aldea sin modificar plantillas Jigsaw.
+- **Misiones Data-Driven, Crafteo (`CRAFT_ITEM`) y Motor Dinámico (`SPECIAL` + Mods Externos):** Catálogo base de **65 misiones** (incluyendo **15 misiones de crafteo** con detección exacta de clic normal y *Shift + Clic* sin consumir los ítems fabricados), contratos automáticos para mods externos (reparto `50/50`, insignia `[Mod]`, 5–8 ofertas diarias según rango) y contratos **`SPECIAL` 100 % dinámicos** (Tier I–III, estética carmesí `#FF2E63`) con recompensas *God-Roll* y **Sets Completos Encantados de 4 piezas** con tooltips nativos completos.
 - **Progresión de Aventurero persistente:** 5 rangos (Novato a Maestro) que desbloquean contratos de mayor rareza, amplían el límite de misiones activas (`3` a `5`) y aumentan las ofertas simultáneas de cada NPC (`5` a `8`); los datos del jugador persisten entre sesiones y tras morir (`copyOnDeath()`).
 - **Multijugador cooperativo:** Progreso individual por `UUID` de jugador y crédito compartido en contratos de jefes (`KILL_BOSS`) para todos los participantes cercanos o que hayan infligido daño reciente.
 - **Diario de Encargos, GUI y HUD en tiempo real:** Ítem `wanderers_quests:quest_journal` (entregado en tu primer diálogo o crafteable), tecla rápida configurable (`J`), interfaz de contratos del NPC, Diario con 3 pestañas (*Activas*, *Historial* y *Rango*), widget HUD para la misión fijada y traducciones completas en Español (`es_es`) e Inglés (`en_us`).
@@ -36,7 +36,7 @@ El mod declara `"environment": "*"` en `fabric.mod.json`, por lo que **debe inst
 > [!WARNING]
 > **Errores frecuentes al iniciar el juego o servidor:**
 > - **Falta Fabric API:** Olvidar colocar el `.jar` de `fabric-api` dentro de la carpeta `mods/` impedirá que Fabric Loader inicie el mod.
-> - **Subversión incorrecta de Fabric API o del mod:** Cada subversión de Minecraft requiere su archivo exacto (por ejemplo, **no** uses `wanderers_quests-1.2.1+1.21.4.jar` ni `fabric-api-...+1.21.4.jar` sobre Minecraft `1.21.1`).
+> - **Subversión incorrecta de Fabric API o del mod:** Cada subversión de Minecraft requiere su archivo exacto (por ejemplo, **no** uses `wanderers_quests-1.3.0+1.21.4.jar` ni `fabric-api-...+1.21.4.jar` sobre Minecraft `1.21.1`).
 > - **Versión antigua de Java:** Ejecutar el servidor dedicado o lanzador con Java 17 provocará un error de versión de bytecode; asegúrate de usar **Java 21**.
 > - **Instalación en un solo lado en multijugador:** Como el mod registra entidades (`wanderers_quests:guild_npc`), ítems (`wanderers_quests:quest_journal`) y canales de red `CustomPayload`, debe estar presente tanto en el servidor como en todos los clientes que se conecten.
 
@@ -44,13 +44,13 @@ El mod declara `"environment": "*"` en `fabric.mod.json`, por lo que **debe inst
 
 1. Instala **Fabric Loader** (`>= 0.16.9`) para tu versión exacta de Minecraft (`1.21.1`, `1.21.4` o `1.21.5`).
 2. Descarga la versión correspondiente de **Fabric API** y colócala en la carpeta `mods` de tu instalación de Minecraft (`.minecraft/mods`).
-3. Copia el archivo `wanderers_quests-1.2.1+<versión_mc>.jar` (sin el sufijo `-sources`) dentro de la misma carpeta `mods`.
+3. Copia el archivo `wanderers_quests-1.3.0+<versión_mc>.jar` (sin el sufijo `-sources`) dentro de la misma carpeta `mods`.
 4. Inicia Minecraft con el perfil de Fabric.
 
 ### Instalación en Servidor Multijugador
 
 1. Instala **Fabric Server** (`>= 0.16.9`) con **Java 21** para la versión elegida (`1.21.1`, `1.21.4` o `1.21.5`).
-2. Coloca en la carpeta `mods/` del servidor tanto **Fabric API** como `wanderers_quests-1.2.1+<versión_mc>.jar`.
+2. Coloca en la carpeta `mods/` del servidor tanto **Fabric API** como `wanderers_quests-1.3.0+<versión_mc>.jar`.
 3. Asegúrate de que todos los jugadores instalen esa misma versión de Fabric Loader, Fabric API y Wanderer's Quests en sus clientes antes de conectarse.
 
 ---
@@ -86,6 +86,7 @@ El mod declara `"environment": "*"` en `fabric.mod.json`, por lo que **debe inst
 | **Rara** | `RARE` | `#5555FF` (Azul) | 3 | +60 | 250 |
 | **Épica** | `EPIC` | `#AA00AA` (Morado) | 4 | +150 | 500 |
 | **Legendaria** | `LEGENDARY` | `#FFAA00` (Dorado) | 5 | +400 | 1200 |
+| **Especial** *(Jefe de la Aldea)* | `SPECIAL` | `#FF2E63` (Carmesí Real) | 1 *(Tier I–III)* | +200 a +450 | 1200 a 4500 |
 
 ### Rangos de Aventurero (`AdventurerRank`)
 
@@ -97,15 +98,17 @@ El mod declara `"environment": "*"` en `fabric.mod.json`, por lo que **debe inst
 | **4** | Oro (`gold`) | `900` | 4 | 7 | Común 10 %, Poco Común 25 %, Rara 35 %, Épica 30 % |
 | **5** | Maestro (`master`) | `2000` | 5 | 8 | Poco Común 15 %, Rara 30 %, Épica 35 %, Legendaria 20 % |
 
-### Tipos de objetivos (`ObjectiveType`) y arquetipos
+### Tipos de objetivos (`ObjectiveType`) y especialistas del Gremio
 
-| Tipo de objetivo | Funcionamiento en servidor | Arquetipos de NPC compatibles |
+| Tipo de objetivo | Funcionamiento en servidor | Especialista asignado (estricto) |
 | :--- | :--- | :--- |
-| `KILL_ENTITY` | Cuenta bajas causadas por el jugador (ataque directo, proyectiles o mascotas domesticadas) por ID exacto (ej. `minecraft:zombie`) o etiqueta `#namespace:tag`. | `explorer`, `hunter` |
-| `COLLECT_ITEM` | Verifica unidades en el inventario principal (`36` ranuras) y mano secundaria por ID o `#tag`. Los ítems **se consumen** únicamente al pulsar **Entregar**. | `explorer`, `merchant` |
-| `VISIT_BIOME` | Comprueba periódicamente en servidor si el jugador ha entrado al bioma objetivo (ID exacto o `#tag`). | `explorer`, `cartographer` |
-| `VISIT_STRUCTURE` | Comprueba periódicamente mediante `StructureManager` si el jugador está dentro del área (`StructureStart`) de la estructura objetivo (ID o `#tag`). | `explorer`, `cartographer` |
-| `KILL_BOSS` | Otorga progreso cooperativo al morir el jefe a todo jugador con la misión activa que le haya hecho daño en los últimos `6000` ticks (5 min) o esté a `<= 48` bloques en la misma dimensión. | `explorer`, `hunter` |
+| `KILL_ENTITY` | Cuenta bajas causadas por el jugador (ataque directo, proyectiles o mascotas domesticadas) por ID exacto (ej. `minecraft:zombie`) o etiqueta `#namespace:tag`. | `hunter` *(Cazador del Gremio)* |
+| `KILL_BOSS` | Otorga progreso cooperativo al morir el jefe a todo jugador con la misión activa que le haya hecho daño en los últimos `6000` ticks (5 min) o esté a `<= 48` bloques en la misma dimensión. | `hunter` *(Cazador del Gremio)* |
+| `VISIT_BIOME` | Comprueba periódicamente en servidor si el jugador ha entrado al bioma objetivo (ID exacto o `#tag`). | `explorer` *(Cartógrafo del Gremio)* |
+| `VISIT_STRUCTURE` | Comprueba periódicamente mediante `StructureManager` si el jugador está dentro del área (`StructureStart`) de la estructura objetivo (ID o `#tag`). | `explorer` *(Cartógrafo del Gremio)* |
+| `COLLECT_ITEM` | Verifica unidades en el inventario principal (`36` ranuras) y mano secundaria por ID o `#tag`. Los ítems **se consumen** únicamente al pulsar **Entregar**. | `gatherer` *(Intendente del Gremio)* |
+| `CRAFT_ITEM` | Detecta fabricación exacta en servidor mediante `ResultSlotMixin` (clic normal y *Shift + Clic*) por ID o `#tag`. **No consume** los ítems fabricados al entregar. | `gatherer` *(Intendente del Gremio)* |
+| **Decretos `SPECIAL`** *(100 % dinámicos)* | Contratos únicos generados en memoria (Jefes Apex, Purgas de Élite, Expediciones Ultra-Raras, Maestría Artesanal Extrema) con recompensas *God-Roll* y Sets Completos Encantados. Entrega exclusiva en el Jefe emisor. | `village_chief` *(Jefe de la Aldea, 8 % en `#minecraft:village`)* |
 
 ---
 
@@ -119,12 +122,14 @@ El mod declara `"environment": "*"` en `fabric.mod.json`, por lo que **debe inst
 | `/quests refresh` | Fuerza la rotación inmediata de las ofertas de todos los contratistas del Gremio sin recargar datapacks. | Operador nivel `2` (`OP 2`) |
 | `/quests compat info` | Muestra el estado de compatibilidad dinámica, mods externos detectados, conteo por categoría (`mobs`, `bosses`, `biomas`, `estructuras`), rarezas y si se alcanzaron los topes configurados. | Operador nivel `2` (`OP 2`) |
 | `/quests compat list [mod_id]` | Lista los contratos dinámicos generados (ID, rareza, tipo y target), con filtro opcional y autocompletado por `mod_id`. | Operador nivel `2` (`OP 2`) |
+| `/quests compat special [preview]` | Muestra el desglose de candidatos `SPECIAL` (Vanilla vs. Mods en las 4 familias); con `preview`, simula un lote de 3 contratos `SPECIAL` en chat. | Operador nivel `2` (`OP 2`) |
+| `/quests compat rewards [mod_id]` | Lista armas raras, piezas de armadura, sets completos de 4 piezas y reliquias externas detectadas por `DynamicRewardScanner`. | Operador nivel `2` (`OP 2`) |
 | `/quests rank set <player> <rank>` | Fija el rango del jugador (`1` a `5`) ajustando su reputación al umbral mínimo de ese rango. | Operador nivel `2` (`OP 2`) |
 | `/quests reputation add <player> <amount>` | Suma (o resta si es negativo, con piso en `0`) puntos de reputación al jugador y recalcula su rango. | Operador nivel `2` (`OP 2`) |
 | `/quests give <player> <quest_id>` | Asigna directamente una misión por su `ResourceLocation` (con autocompletado, omitiendo restricciones de rango, límite o cooldown). | Operador nivel `2` (`OP 2`) |
 | `/quests complete <player> <quest_id>` | Marca como completada una misión activa del jugador y le entrega inmediatamente sus recompensas de XP, objetos y reputación. | Operador nivel `2` (`OP 2`) |
 | `/quests reset <player>` | Reinicia a cero la reputación, el rango (`1`), las misiones activas, el historial, los cooldowns y la misión fijada del jugador. | Operador nivel `2` (`OP 2`) |
-| `/quests spawn <explorer\|hunter\|cartographer\|merchant>` | Invoca un `wanderers_quests:guild_npc` del arquetipo indicado en tu posición actual, fijando allí su `homePos`. | Operador nivel `2` (`OP 2`) |
+| `/quests spawn <hunter\|explorer\|gatherer\|village_chief>` | Invoca un `wanderers_quests:guild_npc` del especialista o Jefe de la Aldea indicado en tu posición actual, fijando allí su `homePos`. | Operador nivel `2` (`OP 2`) |
 
 ---
 
@@ -143,8 +148,20 @@ Se genera automáticamente al iniciar el mod por primera vez y puede recargarse 
 | `reputationMultiplier` | `double` | `1.0` | `>= 0.0` | Multiplicador global aplicado a la reputación otorgada al completar misiones. |
 | `rewardXpMultiplier` | `double` | `1.0` | `>= 0.0` | Multiplicador global aplicado a los puntos de experiencia otorgados al completar misiones. |
 | `explorationCheckIntervalTicks` | `int` | `40` | `>= 1` | Frecuencia en ticks con la que el servidor verifica objetivos `VISIT_BIOME` y `VISIT_STRUCTURE` (`40` = cada 2 segundos). |
-| `allowTurnInAtAnyNpc` | `boolean` | `true` | `true` / `false` | Si es `true`, permite entregar misiones completadas en cualquier NPC del Gremio; si es `false`, exige un NPC cuyo arquetipo coincida con el contrato. |
+| `allowTurnInAtAnyNpc` | `boolean` | `true` | `true` / `false` | Permite entregar contratos normales en cualquier especialista (los contratos `SPECIAL` siempre exigen su Jefe emisor). |
+| `strictNpcSpecialization` | `boolean` | `true` | `true` / `false` | Activa el filtrado estricto de `hunter`, `explorer` y `gatherer` sin mezclar categorías. |
 | `hudEnabled` | `boolean` | `true` | `true` / `false` | Activa o desactiva el renderizado en cliente del widget HUD de misión fijada. |
+| `enableVillageChief` | `boolean` | `true` | `true` / `false` | Habilita la aparición automática del Jefe de la Aldea en aldeas del Overworld (`#minecraft:village`). |
+| `villageChiefSpawnChance` | `double` | `0.08` | `0.0` – `1.0` | Probabilidad única por aldea de generar un Jefe de la Aldea (`0.08` = 8 %). |
+| `villageChiefMinQuests` / `MaxQuests` | `int` | `1` / `3` | `1` – `5` | Número mínimo y máximo de contratos `SPECIAL` fijos por cada Jefe de la Aldea. |
+| `villageChiefMinRank` | `int` | `1` | `1` – `5` | Rango mínimo requerido para aceptar decretos `SPECIAL` del Jefe de la Aldea. |
+| `enableDynamicRareRewards` | `boolean` | `true` | `true` / `false` | Activa el escáner y reparto de armas, armaduras y sets completos raros de mods externos en contratos `SPECIAL`. |
+| `chiefModdedRewardChance` | `double` | `0.75` | `0.0` – `1.0` | Probabilidad de elegir recompensa principal de mods externos cuando existan candidatos válidos. |
+| `chiefFullArmorSetChance` | `double` | `0.30` | `0.0` – `1.0` | Probabilidad en Tier II/III de que la recompensa principal sea un Set Completo de 4 piezas encantadas (garantizado en Jefes Apex Tier III). |
+| `maxRewardAttackDamage` | `double` | `40.0` | `>= 1.0` | Daño máximo permitido para armas externas candidatas a recompensa (filtra armas desbalanceadas). |
+| `chiefRewardBlacklist` / `Whitelist` | `List<String>` | `[]` | `modid:item` | Listas explícitas de exclusión o inclusión de ítems de recompensa (complementan `#wanderers_quests:chief_rare_rewards` y `#wanderers_quests:chief_reward_blacklist`). |
+| `specialBossMinHealth` / `EliteMinHealth` | `double` | `200.0` / `45.0` | `>= 20` / `>= 10` | Umbrales mínimos de vida para Jefes Apex y Purgas de Élite en `DynamicSpecialQuestGenerator`. |
+| `specialStructureMinSpacing` | `int` | `36` | `>= 1` | Espaciado mínimo (`StructureSet`) para estructuras ultra-raras en contratos `SPECIAL`. |
 | `enableExternalModQuests` | `boolean` | `true` | `true` / `false` | Interruptor maestro del generador dinámico de misiones para mods externos. |
 | `enableExternalMobQuests` | `boolean` | `true` | `true` / `false` | Habilita contratos automáticos de mobs hostiles y bosses de otros mods. |
 | `enableExternalBiomeQuests` | `boolean` | `true` | `true` / `false` | Habilita contratos automáticos de exploración de biomas de otros mods. |
@@ -251,9 +268,9 @@ El proyecto utiliza **Gradle 9.8.2**, **Fabric Loom `1.17.21`**, **Official Moja
 
 Al ejecutar `chiseledBuild` (o `build` en cualquier subversión), la tarea `buildAndCollect` copia automáticamente todos los artefactos finales remapeados a la carpeta raíz **`build/libs/`**:
 
-- `build/libs/wanderers_quests-1.2.1+1.21.1.jar` *(y `-sources.jar`)*
-- `build/libs/wanderers_quests-1.2.1+1.21.4.jar` *(y `-sources.jar`)*
-- `build/libs/wanderers_quests-1.2.1+1.21.5.jar` *(y `-sources.jar`)*
+- `build/libs/wanderers_quests-1.3.0+1.21.1.jar` *(y `-sources.jar`)*
+- `build/libs/wanderers_quests-1.3.0+1.21.4.jar` *(y `-sources.jar`)*
+- `build/libs/wanderers_quests-1.3.0+1.21.5.jar` *(y `-sources.jar`)*
 
 *(También se conservan individualmente en `versions/<versión>/build/libs/`.)*
 

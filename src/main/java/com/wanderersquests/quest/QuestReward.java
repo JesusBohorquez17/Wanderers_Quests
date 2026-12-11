@@ -20,11 +20,28 @@ public record QuestReward(
 		int xp,
 		int reputation,
 		List<RewardItem> items,
-		Optional<ResourceLocation> lootTable
+		Optional<ResourceLocation> lootTable,
+		List<ItemStack> customStacks,
+		boolean fullArmorSetReward
 ) {
+	public QuestReward(int xp, int reputation, List<RewardItem> items, Optional<ResourceLocation> lootTable) {
+		this(xp, reputation, items, lootTable, List.of(), false);
+	}
+
 	public QuestReward {
 		items = items == null ? List.of() : List.copyOf(items);
 		lootTable = lootTable == null ? Optional.empty() : lootTable;
+		if (customStacks == null || customStacks.isEmpty()) {
+			customStacks = List.of();
+		} else {
+			List<ItemStack> copies = new ArrayList<>(customStacks.size());
+			for (ItemStack stack : customStacks) {
+				if (stack != null && !stack.isEmpty()) {
+					copies.add(stack.copy());
+				}
+			}
+			customStacks = List.copyOf(copies);
+		}
 	}
 
 	public static final Codec<QuestReward> CODEC = RecordCodecBuilder.create(instance -> instance.group(

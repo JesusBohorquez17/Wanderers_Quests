@@ -1,0 +1,29 @@
+{
+	"id": "wanderers_quests:common_craft_chests",
+	"rarity": "COMMON",
+	"min_rank": 1,
+	"archetype": "gatherer",
+	"title_key": "quest.wanderers_quests.common_craft_chests.title",
+	"description_key": "quest.wanderers_quests.common_craft_chests.desc",
+	"objectives": [
+		{
+			"type": "CRAFT_ITEM",
+			"target": "#c:chests/wooden",
+			"count": 4
+		}
+	],
+	"rewards": {
+		"xp": 50,
+		"reputation": 10,
+		"items": [
+			{
+				"id": "minecraft:emerald",
+				"count": 2
+			},
+			{
+				"id": "minecraft:oak_planks",
+				"count": 8
+			}
+		]
+	}
+}

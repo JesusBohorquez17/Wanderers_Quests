@@ -1,0 +1,29 @@
+{
+	"id": "wanderers_quests:common_craft_torches",
+	"rarity": "COMMON",
+	"min_rank": 1,
+	"archetype": "gatherer",
+	"title_key": "quest.wanderers_quests.common_craft_torches.title",
+	"description_key": "quest.wanderers_quests.common_craft_torches.desc",
+	"objectives": [
+		{
+			"type": "CRAFT_ITEM",
+			"target": "minecraft:torch",
+			"count": 16
+		}
+	],
+	"rewards": {
+		"xp": 50,
+		"reputation": 10,
+		"items": [
+			{
+				"id": "minecraft:emerald",
+				"count": 2
+			},
+			{
+				"id": "minecraft:coal",
+				"count": 4
+			}
+		]
+	}
+}

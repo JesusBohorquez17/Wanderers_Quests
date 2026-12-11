@@ -8,6 +8,7 @@ import com.wanderersquests.network.ModNetworking;
 import com.wanderersquests.progression.QuestAttachments;
 import com.wanderersquests.progression.QuestEventListeners;
 import com.wanderersquests.quest.QuestManager;
+import com.wanderersquests.world.VillageChiefSpawner;
 import net.fabricmc.api.ModInitializer;
 import net.minecraft.resources.ResourceLocation;
 import org.slf4j.Logger;
@@ -26,6 +27,7 @@ public class WanderersQuestsMod implements ModInitializer {
 		QuestManager.register();
 		ModNetworking.register();
 		QuestEventListeners.register();
+		VillageChiefSpawner.register();
 		QuestCommands.register();
 		LOGGER.info("Wanderer's Quests ({}) initialized.", MOD_ID);
 	}

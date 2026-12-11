@@ -3,6 +3,7 @@ package com.wanderersquests.client.gui;
 import com.wanderersquests.quest.ObjectiveType;
 import com.wanderersquests.quest.QuestDefinition;
 import com.wanderersquests.quest.QuestObjective;
+import com.wanderersquests.quest.SpecialDifficultyTier;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.resources.language.I18n;
@@ -44,6 +45,9 @@ public final class QuestTextFormatter {
 	}
 
 	public static Optional<MutableComponent> formatModSourceBadge(QuestDefinition def) {
+		if (def.isSpecial()) {
+			return Optional.of(formatSpecialBadge(def));
+		}
 		if (def.sourceModId().isEmpty()) {
 			return Optional.empty();
 		}
@@ -53,7 +57,27 @@ public final class QuestTextFormatter {
 				.withStyle(ChatFormatting.DARK_AQUA));
 	}
 
+	public static MutableComponent formatSpecialBadge(QuestDefinition def) {
+		if (def.sourceModId().isPresent() && !"minecraft".equalsIgnoreCase(def.sourceModId().get())) {
+			String modDisplayName = resolveModDisplayName(def.sourceModId().get());
+			return Component.translatable("gui.wanderers_quests.special.badge_mod", modDisplayName)
+					.withStyle(style -> style.withColor(TextColor.fromRgb(0xFF2E63)).withBold(true));
+		}
+		return Component.translatable("gui.wanderers_quests.special.badge")
+				.withStyle(style -> style.withColor(TextColor.fromRgb(0xFF2E63)).withBold(true));
+	}
+
 	public static MutableComponent formatCardTitleWithRarityAndMod(QuestDefinition def) {
+		if (def.isSpecial()) {
+			MutableComponent base = formatSpecialBadge(def)
+					.append(Component.literal(" "))
+					.append(formatQuestColoredTitle(def));
+			Optional<SpecialDifficultyTier> tierOpt = def.getSpecialTierEnum();
+			if (tierOpt.isPresent()) {
+				base.append(Component.literal(" • ")).append(tierOpt.get().getDisplayName());
+			}
+			return base;
+		}
 		MutableComponent base = Component.translatable(
 				"gui.wanderers_quests.card.title_with_rarity",
 				formatQuestColoredTitle(def),
@@ -98,6 +122,7 @@ public final class QuestTextFormatter {
 			case KILL_ENTITY -> "gui.wanderers_quests.objective.progress.kill_entity";
 			case KILL_BOSS -> "gui.wanderers_quests.objective.progress.kill_boss";
 			case COLLECT_ITEM -> "gui.wanderers_quests.objective.progress.collect_item";
+			case CRAFT_ITEM -> "gui.wanderers_quests.objective.progress.craft_item";
 			case VISIT_BIOME -> "gui.wanderers_quests.objective.progress.visit_biome";
 			case VISIT_STRUCTURE -> "gui.wanderers_quests.objective.progress.visit_structure";
 		};
@@ -110,6 +135,7 @@ public final class QuestTextFormatter {
 			case KILL_ENTITY -> Component.translatable("gui.wanderers_quests.objective.offer.kill_entity", objective.count(), targetName);
 			case KILL_BOSS -> Component.translatable("gui.wanderers_quests.objective.offer.kill_boss", objective.count(), targetName);
 			case COLLECT_ITEM -> Component.translatable("gui.wanderers_quests.objective.offer.collect_item", objective.count(), targetName);
+			case CRAFT_ITEM -> Component.translatable("gui.wanderers_quests.objective.offer.craft_item", objective.count(), targetName);
 			case VISIT_BIOME -> Component.translatable("gui.wanderers_quests.objective.offer.visit_biome", targetName);
 			case VISIT_STRUCTURE -> Component.translatable("gui.wanderers_quests.objective.offer.visit_structure", targetName);
 		};
@@ -135,7 +161,7 @@ public final class QuestTextFormatter {
 			if (entityType.isPresent()) {
 				return entityType.get().getDescription();
 			}
-		} else if (type == ObjectiveType.COLLECT_ITEM) {
+		} else if (type == ObjectiveType.COLLECT_ITEM || type == ObjectiveType.CRAFT_ITEM) {
 			Optional<Item> item = BuiltInRegistries.ITEM.getOptional(loc);
 			if (item.isPresent() && item.get() != Items.AIR) {
 				return new ItemStack(item.get()).getHoverName();
