@@ -26,6 +26,7 @@ import net.minecraft.world.InteractionResult;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.Mob;
 //? if >=1.21.2 {
 /*import net.minecraft.world.entity.EntitySpawnReason;*/
@@ -34,6 +35,7 @@ import net.minecraft.world.entity.MobSpawnType;
 //?}
 import net.minecraft.world.entity.PathfinderMob;
 import net.minecraft.world.entity.SpawnGroupData;
+import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.goal.FloatGoal;
@@ -55,20 +57,29 @@ public class GuildNpcEntity extends PathfinderMob {
 	public static final int HOME_WANDER_RADIUS = 8;
 
 	private static final String NBT_ARCHETYPE = "Archetype";
+	private static final String NBT_BIOME_VARIANT = "BiomeVariant";
 	private static final String NBT_HOME_X = "HomeX";
 	private static final String NBT_HOME_Y = "HomeY";
 	private static final String NBT_HOME_Z = "HomeZ";
 
 	private static final EntityDataAccessor<String> DATA_ARCHETYPE =
 			SynchedEntityData.defineId(GuildNpcEntity.class, EntityDataSerializers.STRING);
+	private static final EntityDataAccessor<String> DATA_BIOME_VARIANT =
+			SynchedEntityData.defineId(GuildNpcEntity.class, EntityDataSerializers.STRING);
 
 	@Nullable
 	private BlockPos homePos;
 	private boolean chiefBatchRegistered = false;
+	private boolean needsLegacyClimateInit = false;
+	private boolean appearanceApplied = false;
 
 	public GuildNpcEntity(EntityType<? extends PathfinderMob> entityType, Level level) {
 		super(entityType, level);
 		this.setPersistenceRequired();
+		this.setCanPickUpLoot(false);
+		for (EquipmentSlot slot : EquipmentSlot.values()) {
+			this.setDropChance(slot, 0.0F);
+		}
 	}
 
 	public static AttributeSupplier.Builder createAttributes() {
@@ -82,6 +93,7 @@ public class GuildNpcEntity extends PathfinderMob {
 	protected void defineSynchedData(SynchedEntityData.Builder builder) {
 		super.defineSynchedData(builder);
 		builder.define(DATA_ARCHETYPE, NpcArchetype.EXPLORER.getId());
+		builder.define(DATA_BIOME_VARIANT, BiomeClimate.TEMPERATE.getId());
 	}
 
 	@Override
@@ -116,6 +128,13 @@ public class GuildNpcEntity extends PathfinderMob {
 		if (this.homePos == null) {
 			this.setHomePos(this.blockPosition());
 		}
+		if (ModConfig.get().enableBiomeAdaptation) {
+			this.setBiomeClimate(BiomeClimate.fromBiome(level.getBiome(this.blockPosition())));
+		} else {
+			this.setBiomeClimate(BiomeClimate.TEMPERATE);
+		}
+		this.clearHeldItems();
+		this.applyAppearanceFromConfig();
 		this.setPersistenceRequired();
 		return data;
 	}
@@ -126,6 +145,17 @@ public class GuildNpcEntity extends PathfinderMob {
 		if (!this.level().isClientSide()) {
 			if (this.homePos == null) {
 				this.setHomePos(this.blockPosition());
+			}
+			if (this.needsLegacyClimateInit) {
+				this.needsLegacyClimateInit = false;
+				if (ModConfig.get().enableBiomeAdaptation) {
+					this.setBiomeClimate(BiomeClimate.fromBiome(this.level().getBiome(this.blockPosition())));
+				} else {
+					this.setBiomeClimate(BiomeClimate.TEMPERATE);
+				}
+			}
+			if (!this.appearanceApplied) {
+				this.applyAppearanceFromConfig();
 			}
 			if (!this.chiefBatchRegistered && this.getArchetype().isVillageChief()) {
 				QuestService.ensureVillageChiefBatchRegistered(this.level().registryAccess(), this.getUUID());
@@ -141,6 +171,54 @@ public class GuildNpcEntity extends PathfinderMob {
 	public void setArchetype(NpcArchetype archetype) {
 		NpcArchetype resolved = archetype == null ? NpcArchetype.EXPLORER : archetype;
 		this.entityData.set(DATA_ARCHETYPE, resolved.getId());
+		if (!this.level().isClientSide()) {
+			this.applyAppearanceFromConfig();
+		}
+	}
+
+	public BiomeClimate getBiomeClimate() {
+		return BiomeClimate.fromIdOrDefault(this.entityData.get(DATA_BIOME_VARIANT));
+	}
+
+	public void setBiomeClimate(BiomeClimate climate) {
+		BiomeClimate resolved = climate == null ? BiomeClimate.TEMPERATE : climate;
+		this.entityData.set(DATA_BIOME_VARIANT, resolved.getId());
+		this.needsLegacyClimateInit = false;
+	}
+
+	public void applyAppearanceFromConfig() {
+		if (this.level().isClientSide()) {
+			return;
+		}
+		ModConfig config = ModConfig.get();
+		NpcArchetype role = getArchetype();
+
+		// 1. Imposing native scale (idempotent via setBaseValue; never stacks across reloads)
+		AttributeInstance scaleAttr = this.getAttribute(Attributes.SCALE);
+		if (scaleAttr != null) {
+			if (config.enableNpcImposingScale) {
+				double targetScale = (role == NpcArchetype.HUNTER || role == NpcArchetype.VILLAGE_CHIEF)
+						? config.npcImposingScale
+						: config.npcSpecialistScale;
+				scaleAttr.setBaseValue(targetScale);
+			} else {
+				scaleAttr.setBaseValue(1.0D);
+			}
+		}
+
+		// 2. Always keep both hands empty (cosmetic held items removed; 3D accessories render instead)
+		this.setCanPickUpLoot(false);
+		for (EquipmentSlot slot : EquipmentSlot.values()) {
+			this.setDropChance(slot, 0.0F);
+		}
+		this.clearHeldItems();
+
+		this.appearanceApplied = true;
+	}
+
+	private void clearHeldItems() {
+		this.setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
+		this.setItemSlot(EquipmentSlot.OFFHAND, ItemStack.EMPTY);
 	}
 
 	@Nullable
@@ -269,6 +347,7 @@ public class GuildNpcEntity extends PathfinderMob {
 	public void addAdditionalSaveData(CompoundTag compound) {
 		super.addAdditionalSaveData(compound);
 		compound.putString(NBT_ARCHETYPE, getArchetype().getId());
+		compound.putString(NBT_BIOME_VARIANT, getBiomeClimate().getId());
 		if (this.homePos != null) {
 			compound.putInt(NBT_HOME_X, this.homePos.getX());
 			compound.putInt(NBT_HOME_Y, this.homePos.getY());
@@ -283,6 +362,11 @@ public class GuildNpcEntity extends PathfinderMob {
 		/*if (compound.contains(NBT_ARCHETYPE)) {
 			setArchetype(NpcArchetype.fromIdOrDefault(compound.getStringOr(NBT_ARCHETYPE, NpcArchetype.EXPLORER.getId())));
 		}
+		if (compound.contains(NBT_BIOME_VARIANT)) {
+			setBiomeClimate(BiomeClimate.fromIdOrDefault(compound.getStringOr(NBT_BIOME_VARIANT, BiomeClimate.TEMPERATE.getId())));
+		} else {
+			this.needsLegacyClimateInit = true;
+		}
 		if (compound.contains(NBT_HOME_X) && compound.contains(NBT_HOME_Y) && compound.contains(NBT_HOME_Z)) {
 			setHomePos(new BlockPos(
 					compound.getIntOr(NBT_HOME_X, 0),
@@ -294,6 +378,11 @@ public class GuildNpcEntity extends PathfinderMob {
 		if (compound.contains(NBT_ARCHETYPE, Tag.TAG_STRING)) {
 			setArchetype(NpcArchetype.fromIdOrDefault(compound.getString(NBT_ARCHETYPE)));
 		}
+		if (compound.contains(NBT_BIOME_VARIANT, Tag.TAG_STRING)) {
+			setBiomeClimate(BiomeClimate.fromIdOrDefault(compound.getString(NBT_BIOME_VARIANT)));
+		} else {
+			this.needsLegacyClimateInit = true;
+		}
 		if (compound.contains(NBT_HOME_X, Tag.TAG_INT)
 				&& compound.contains(NBT_HOME_Y, Tag.TAG_INT)
 				&& compound.contains(NBT_HOME_Z, Tag.TAG_INT)) {
@@ -304,6 +393,8 @@ public class GuildNpcEntity extends PathfinderMob {
 			));
 		}
 		//?}
+		this.clearHeldItems();
+		this.appearanceApplied = false;
 		this.setPersistenceRequired();
 	}
 

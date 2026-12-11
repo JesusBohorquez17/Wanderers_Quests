@@ -194,9 +194,20 @@
 	"command.wanderers_quests.complete.success": "Misión %s marcada como completada para %s.",
 	"command.wanderers_quests.reset.success": "Se ha reiniciado todo el progreso del Gremio para %s.",
 	"command.wanderers_quests.spawn.invalid_archetype": "Arquetipo inválido '%s'. Usa: hunter, explorer, gatherer o village_chief.",
+	"command.wanderers_quests.spawn.invalid_climate": "Clima inválido '%s'. Usa: cold, arid, humid, temperate o dark.",
 	"command.wanderers_quests.spawn.pending_milestone": "La entidad NPC del Gremio (%s) se registrará en el Hito 4.",
 	"command.wanderers_quests.spawn.success": "Se invocó a %s (arquetipo: %s) en tu posición.",
+	"command.wanderers_quests.spawn.success_with_climate": "Se invocó a %s (rol: %s, clima: %s) en tu posición.",
 	"command.wanderers_quests.spawn.failed": "No se pudo invocar al contratista del Gremio.",
+	"command.wanderers_quests.spawn_cabin.invalid_role": "Rol de cabaña inválido '%s'. Usa: hunter, explorer o gatherer.",
+	"command.wanderers_quests.spawn_cabin.success": "Se construyó una Cabaña Nómada (%s • Clima %s) en [%s, %s, %s].",
+	"command.wanderers_quests.spawn_chief_hall.success": "Se erigió el Salón del Jefe (Clima %s) en [%s, %s, %s].",
+
+	"climate.wanderers_quests.cold": "Frío",
+	"climate.wanderers_quests.arid": "Árido",
+	"climate.wanderers_quests.humid": "Húmedo",
+	"climate.wanderers_quests.temperate": "Templado",
+	"climate.wanderers_quests.dark": "Oscuro",
 
 	"entity.wanderers_quests.guild_npc": "Contratista del Gremio",
 	"entity.wanderers_quests.guild_npc.explorer": "Cartógrafo del Gremio",
@@ -217,6 +228,7 @@
 	"npc.wanderers_quests.discipline.explorer": "Biomas y Estructuras",
 	"npc.wanderers_quests.discipline.gatherer": "Recolección y Fabricación",
 	"npc.wanderers_quests.discipline.village_chief": "Decretos Especiales de la Aldea",
+	"npc.wanderers_quests.nametag.subtitle": "[%s • Clima %s]",
 
 	"objective_type.wanderers_quests.craft_item": "Fabricar objeto",
 	"tag.wanderers_quests.c.chests.wooden": "Cofres de madera",

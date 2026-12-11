@@ -4,6 +4,7 @@ import com.wanderersquests.WanderersQuestsMod;
 import com.wanderersquests.client.gui.NpcContractScreen;
 import com.wanderersquests.client.gui.QuestJournalScreen;
 import com.wanderersquests.client.hud.QuestHudOverlay;
+import com.wanderersquests.client.render.GuildNpcAccessoriesModel;
 import com.wanderersquests.client.render.GuildNpcRenderer;
 import com.wanderersquests.entity.ModEntities;
 import com.wanderersquests.item.QuestJournalItem;
@@ -14,6 +15,7 @@ import com.wanderersquests.network.payload.SyncQuestDefinitionsPayload;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.fabricmc.fabric.api.client.rendering.v1.EntityModelLayerRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry;
 import net.minecraft.client.Minecraft;
 import net.minecraft.resources.ResourceLocation;
@@ -21,6 +23,10 @@ import net.minecraft.resources.ResourceLocation;
 public class WanderersQuestsClient implements ClientModInitializer {
 	@Override
 	public void onInitializeClient() {
+		EntityModelLayerRegistry.registerModelLayer(
+				GuildNpcAccessoriesModel.LAYER_LOCATION,
+				GuildNpcAccessoriesModel::createBodyLayer
+		);
 		EntityRendererRegistry.register(ModEntities.GUILD_NPC, GuildNpcRenderer::new);
 
 		QuestJournalItem.setClientOpenScreenHandler(WanderersQuestsClient::openQuestJournalScreen);

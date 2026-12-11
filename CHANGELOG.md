@@ -2,6 +2,20 @@
 
 Todos los cambios notables de este proyecto se documentan en este archivo.
 
+## [1.4.0] — 2026-12-11
+
+### Añadido
+- **Sistema Universal de Climas (`BiomeClimate`):** clasificación automática de cualquier bioma en 5 climas (`cold`, `arid`, `humid`, `temperate`, `dark`) evaluando tags convencionales/vanilla, palabras clave de ruta y respaldo universal por temperatura y precipitación. 100 % compatible con biomas Vanilla y mods de generación mundial (*Terralith*, *Biomes O' Plenty*, *Regions Unexplored*, etc.), con persistencia en NBT (`BiomeVariant`) y autodetección retrocompatible para mundos `v1.3.0`.
+- **NPCs Imponentes y Pack de Skins Nómadas Rústicas (64×64):** escala nativa configurable mediante `Attributes.SCALE` (`1.06` para especialistas y `1.10` para Cazador y Jefe de la Aldea), arquitectura de renderizado en 2 capas (`5` bases climáticas + `4` overlays de rol = **20 combinaciones únicas**), sombreado pixel art rústico con relieve 3D en capas exteriores, manos limpias sin ítems equipados (`ItemInHandLayer` retirado) y placas de nombre mejoradas con color por especialidad (`#E04040`, `#40A0FF`, `#FFA040`, `#FFD700`) y subtítulo discreto `[Rol • Clima]`.
+- **Accesorios Geométricos 3D Nativos (sin GeckoLib):** nuevo modelo dedicado `GuildNpcAccessoriesModel` + capa multi-versión `GuildNpcAccessoriesLayer` con atlas UV propio de 64×64 sin solapamientos (`npc_accessories_3d.png`):
+  - **Por rol:** manto ceremonial animado con física de caminata/brisa, hombreras, fíbula dorada y corona 3D para el Jefe de la Aldea; mochila de expedición con manta enrollada, bolsillos y correas para el Intendente; carcaj diagonal con 4 flechas y hombrera asimétrica con colmillo para el Cazador; tubo porta-mapas diagonal con pergamino y morral lateral para el Cartógrafo.
+  - **Por clima:** volumen 3D en capucha térmica y cuello de piel (`cold`), pliegues y cola de turbante (`arid`), sombrero nómada de ala ancha y cuello de poncho (`humid`), bufanda viajera enrollada (`temperate`), y capucha puntiaguda con visera y cuello alto (`dark`), con regla anti-colisión para la corona del Jefe.
+- **Choza-Cabaña Nómada Adaptable (`wanderers_quests:nomad_cabin`):** sustitución de la carpa simple manteniendo el ID `wanderers_quests:explorer_camp` (100 % compatible con `/locate` y mundos previos) y ampliando su tag de biomas a los 5 climas. Huella 11×11 con 5 paletas arquitectónicas (`NomadCabinPalette`), techo a dos aguas con voladizos, porche frontal cubierto, entrada amplia 3×3, chimenea funcional con humo alto (`HAY_BLOCK` + `CAMPFIRE` de señal), mástil de 8 bloques con estandarte y linterna, fogata comunitaria con bancos, decoración interior temática por especialista y cimentación automática anti-flotación hasta 18 bloques.
+- **Salón del Jefe de la Aldea (*Chief's Hall*):** construcción monumental (13×15, ~15 bloques de altura) ligada al 8 % de aparición en aldeas, adaptada al clima con sello carmesí y dorado, podio elevado de 2 bloques, escalinata ceremonial con braseros, campanario central con `BELL` y aguja dorada, chimenea monumental humeante y sala de consejo con estrado, trono señorial y mesa de guerra. Incluye buscador de solares en 2 pasadas (`ChiefHallSiteFinder`, 7 anillos radiales hasta 60 bloques, puntuación por cercanía/planitud, tolerancia de desnivel de hasta 9 bloques con cimentación profunda de 24 bloques, protección estricta de edificios habitados y reintento automático de hasta 3 intentos en `VillageChiefSavedData` cuando >40 % de los candidatos caen en chunks sin cargar).
+- **Nuevos comandos administrativos y configuración:** `/quests spawn <rol> [clima]`, `/quests spawn cabin <hunter|explorer|gatherer> [clima]`, `/quests spawn chief_hall [clima]` y nuevas claves retrocompatibles en `config/wanderers_quests.json` (`enableBiomeAdaptation`, `enableNpcImposingScale`, `npcSpecialistScale`, `npcImposingScale`, `enableNpcCosmeticGear`, `enableNpc3dAccessories`, `enableNomadCabinStructures`, `enableVillageChiefHall`), con 100 % de paridad entre `es_es.json` y `en_us.json` (356 claves).
+
+---
+
 ## [1.3.0] — 2026-12-10
 
 ### Añadido

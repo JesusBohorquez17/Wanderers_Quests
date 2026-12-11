@@ -37,6 +37,16 @@ public final class ModConfig {
 	public boolean strictNpcSpecialization = true;
 	public boolean hudEnabled = true;
 
+	// Frontier Nomads appearance & climate adaptation (v1.4.0)
+	public boolean enableBiomeAdaptation = true;
+	public boolean enableNpcImposingScale = true;
+	public boolean enableNpcCosmeticGear = false;
+	public boolean enableNpc3dAccessories = true;
+	public boolean enableNomadCabinStructures = true;
+	public boolean enableVillageChiefHall = true;
+	public double npcSpecialistScale = 1.06;
+	public double npcImposingScale = 1.10;
+
 	// Special dynamic quests & Village Chief thresholds (v1.3.0)
 	public boolean enableVillageChief = true;
 	public double villageChiefSpawnChance = 0.08;
@@ -136,6 +146,20 @@ public final class ModConfig {
 		}
 		if (Double.isNaN(rewardXpMultiplier) || Double.isInfinite(rewardXpMultiplier) || rewardXpMultiplier < 0.0) {
 			rewardXpMultiplier = 1.0;
+		}
+		if (Double.isNaN(npcSpecialistScale) || Double.isInfinite(npcSpecialistScale)) {
+			npcSpecialistScale = 1.06;
+		} else if (npcSpecialistScale < 0.5) {
+			npcSpecialistScale = 0.5;
+		} else if (npcSpecialistScale > 2.0) {
+			npcSpecialistScale = 2.0;
+		}
+		if (Double.isNaN(npcImposingScale) || Double.isInfinite(npcImposingScale)) {
+			npcImposingScale = 1.10;
+		} else if (npcImposingScale < 0.5) {
+			npcImposingScale = 0.5;
+		} else if (npcImposingScale > 2.0) {
+			npcImposingScale = 2.0;
 		}
 		if (Double.isNaN(villageChiefSpawnChance) || Double.isInfinite(villageChiefSpawnChance)) {
 			villageChiefSpawnChance = 0.08;

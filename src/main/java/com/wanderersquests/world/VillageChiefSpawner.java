@@ -2,10 +2,12 @@ package com.wanderersquests.world;
 
 import com.wanderersquests.WanderersQuestsMod;
 import com.wanderersquests.config.ModConfig;
+import com.wanderersquests.entity.BiomeClimate;
 import com.wanderersquests.entity.GuildNpcEntity;
 import com.wanderersquests.entity.ModEntities;
 import com.wanderersquests.entity.NpcArchetype;
 import it.unimi.dsi.fastutil.longs.LongSet;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Registry;
@@ -26,18 +28,24 @@ import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.structure.Structure;
 import net.minecraft.world.level.levelgen.structure.StructureStart;
 
+import java.util.HashMap;
 import java.util.Map;
+import java.util.Optional;
 
 public final class VillageChiefSpawner {
 	private static final int CHECK_INTERVAL_TICKS = 80;
 	private static final int BELL_SEARCH_RADIUS_XZ = 24;
 	private static final int BELL_SEARCH_RADIUS_Y = 12;
+	private static final int MAX_UNLOADED_RETRIES = 3;
+
+	private static final Map<Long, Integer> UNLOADED_RETRY_COUNTS = new HashMap<>();
 
 	private VillageChiefSpawner() {
 	}
 
 	public static void register() {
 		ServerTickEvents.END_SERVER_TICK.register(VillageChiefSpawner::onEndServerTick);
+		ServerLifecycleEvents.SERVER_STOPPED.register(server -> UNLOADED_RETRY_COUNTS.clear());
 	}
 
 	private static void onEndServerTick(MinecraftServer server) {
@@ -87,17 +95,83 @@ public final class VillageChiefSpawner {
 			}
 
 			ChunkPos villageOrigin = start.getChunkPos();
-			if (!savedData.tryMarkEvaluated(villageOrigin)) {
-				// Already evaluated in the lifetime of this world -> skip permanently
-				continue;
-			}
+			long villageKey = villageOrigin.toLong();
+			boolean isPendingRetry = savedData.isPendingChiefHall(villageOrigin);
 
-			double roll = level.getRandom().nextDouble();
-			if (roll >= config.villageChiefSpawnChance) {
-				continue;
+			if (!isPendingRetry) {
+				if (!savedData.tryMarkEvaluated(villageOrigin)) {
+					// Already evaluated in the lifetime of this world -> skip permanently
+					continue;
+				}
+				double roll = level.getRandom().nextDouble();
+				if (roll >= config.villageChiefSpawnChance) {
+					continue;
+				}
 			}
 
 			BlockPos center = start.getBoundingBox().getCenter();
+			if (config.enableVillageChiefHall) {
+				ChiefHallSiteFinder.SiteSearchResult search = ChiefHallSiteFinder.findSite(level, center);
+				if (search.site().isPresent()) {
+					ChiefHallSiteFinder.HallSite chosen = search.site().get();
+					BiomeClimate climate = config.enableBiomeAdaptation
+							? BiomeClimate.fromBiome(level.getBiome(chosen.origin()))
+							: BiomeClimate.TEMPERATE;
+					if (VillageChiefHallBuilder.buildHall(level, chosen.origin(), chosen.facing(), climate, true, false)) {
+						savedData.clearPendingChiefHall(villageOrigin);
+						UNLOADED_RETRY_COUNTS.remove(villageKey);
+						WanderersQuestsMod.LOGGER.info(
+								"Built Village Chief's Hall ({}, pass={}, score={}) in village origin {} at {} facing {}.",
+								climate.getId(),
+								chosen.permissivePass() ? "permissive" : "ideal",
+								String.format(java.util.Locale.ROOT, "%.1f", chosen.score()),
+								villageOrigin,
+								chosen.origin().toShortString(),
+								chosen.facing().getName()
+						);
+						continue;
+					}
+				}
+
+				if (search.mostlyUnloaded()) {
+					int attempts = UNLOADED_RETRY_COUNTS.getOrDefault(villageKey, 0) + 1;
+					if (attempts < MAX_UNLOADED_RETRIES) {
+						UNLOADED_RETRY_COUNTS.put(villageKey, attempts);
+						savedData.markPendingChiefHall(villageOrigin);
+						WanderersQuestsMod.LOGGER.debug(
+								"Deferred Village Chief's Hall for village {} ({}/{} candidates in unloaded chunks; retry {}/{}).",
+								villageOrigin,
+								search.unloadedCandidates(),
+								search.totalCandidates(),
+								attempts,
+								MAX_UNLOADED_RETRIES
+						);
+						continue;
+					}
+					WanderersQuestsMod.LOGGER.debug(
+							"Village Chief's Hall retries exhausted ({}/{}) for village {} ({}/{} unloaded); falling back to plaza spawn.",
+							attempts,
+							MAX_UNLOADED_RETRIES,
+							villageOrigin,
+							search.unloadedCandidates(),
+							search.totalCandidates()
+					);
+				} else {
+					WanderersQuestsMod.LOGGER.debug(
+							"No valid non-overlapping terrain found for Village Chief's Hall near village {} (center {}, {}/{} unloaded); falling back to plaza spawn.",
+							villageOrigin,
+							center.toShortString(),
+							search.unloadedCandidates(),
+							search.totalCandidates()
+					);
+				}
+				savedData.clearPendingChiefHall(villageOrigin);
+				UNLOADED_RETRY_COUNTS.remove(villageKey);
+			} else if (isPendingRetry) {
+				savedData.clearPendingChiefHall(villageOrigin);
+				UNLOADED_RETRY_COUNTS.remove(villageKey);
+			}
+
 			BlockPos spawnPos = findSafeVillageSpawnPos(level, center, playerPos);
 			spawnVillageChief(level, spawnPos, villageOrigin);
 		}
@@ -189,6 +263,12 @@ public final class VillageChiefSpawner {
 		chief.moveTo(x, y, z, level.getRandom().nextFloat() * 360.0F, 0.0F);
 		//?}
 		chief.setArchetype(NpcArchetype.VILLAGE_CHIEF);
+		if (ModConfig.get().enableBiomeAdaptation) {
+			chief.setBiomeClimate(BiomeClimate.fromBiome(level.getBiome(pos)));
+		} else {
+			chief.setBiomeClimate(BiomeClimate.TEMPERATE);
+		}
+		chief.applyAppearanceFromConfig();
 		chief.setHomePos(pos);
 		chief.setPersistenceRequired();
 

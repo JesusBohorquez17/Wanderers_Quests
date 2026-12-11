@@ -194,9 +194,20 @@
 	"command.wanderers_quests.complete.success": "Marked quest %s as completed for %s.",
 	"command.wanderers_quests.reset.success": "Reset all Guild progress for %s.",
 	"command.wanderers_quests.spawn.invalid_archetype": "Invalid archetype '%s'. Expected: hunter, explorer, gatherer, or village_chief.",
+	"command.wanderers_quests.spawn.invalid_climate": "Invalid climate '%s'. Expected: cold, arid, humid, temperate, or dark.",
 	"command.wanderers_quests.spawn.pending_milestone": "The Guild NPC entity (%s) will be registered in Milestone 4.",
 	"command.wanderers_quests.spawn.success": "Spawned %s (archetype: %s) at your position.",
+	"command.wanderers_quests.spawn.success_with_climate": "Spawned %s (role: %s, climate: %s) at your position.",
 	"command.wanderers_quests.spawn.failed": "Failed to spawn the Guild contractor.",
+	"command.wanderers_quests.spawn_cabin.invalid_role": "Invalid cabin role '%s'. Expected: hunter, explorer, or gatherer.",
+	"command.wanderers_quests.spawn_cabin.success": "Built a Nomad Cabin (%s • %s Climate) at [%s, %s, %s].",
+	"command.wanderers_quests.spawn_chief_hall.success": "Built the Village Chief's Hall (%s Climate) at [%s, %s, %s].",
+
+	"climate.wanderers_quests.cold": "Cold",
+	"climate.wanderers_quests.arid": "Arid",
+	"climate.wanderers_quests.humid": "Humid",
+	"climate.wanderers_quests.temperate": "Temperate",
+	"climate.wanderers_quests.dark": "Dark",
 
 	"entity.wanderers_quests.guild_npc": "Guild Contractor",
 	"entity.wanderers_quests.guild_npc.explorer": "Guild Cartographer",
@@ -217,6 +228,7 @@
 	"npc.wanderers_quests.discipline.explorer": "Biomes & Structures",
 	"npc.wanderers_quests.discipline.gatherer": "Gathering & Crafting",
 	"npc.wanderers_quests.discipline.village_chief": "Special Village Decrees",
+	"npc.wanderers_quests.nametag.subtitle": "[%s • %s Climate]",
 
 	"objective_type.wanderers_quests.craft_item": "Craft Item",
 	"tag.wanderers_quests.c.chests.wooden": "Wooden Chests",

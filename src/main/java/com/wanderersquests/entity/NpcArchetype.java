@@ -13,21 +13,25 @@ import java.util.Locale;
 import java.util.Optional;
 
 public enum NpcArchetype {
-	HUNTER("hunter", ChatFormatting.RED, 0xFFE05252),
-	EXPLORER("explorer", ChatFormatting.AQUA, 0xFF4ECDC4),
-	GATHERER("gatherer", ChatFormatting.GOLD, 0xFFF2B632),
-	VILLAGE_CHIEF("village_chief", ChatFormatting.GOLD, 0xFFFF2E63);
+	HUNTER("hunter", ChatFormatting.RED, 0xFFE04040, 0xE04040),
+	EXPLORER("explorer", ChatFormatting.AQUA, 0xFF40A0FF, 0x40A0FF),
+	GATHERER("gatherer", ChatFormatting.GOLD, 0xFFFFA040, 0xFFA040),
+	VILLAGE_CHIEF("village_chief", ChatFormatting.GOLD, 0xFFFF2E63, 0xFFD700);
 
 	private final String id;
 	private final ChatFormatting chatColor;
 	private final int accentColorArgb;
+	private final int nameColorRgb;
 	private final ResourceLocation textureLocation;
+	private final ResourceLocation roleOverlayTextureLocation;
 
-	NpcArchetype(String id, ChatFormatting chatColor, int accentColorArgb) {
+	NpcArchetype(String id, ChatFormatting chatColor, int accentColorArgb, int nameColorRgb) {
 		this.id = id;
 		this.chatColor = chatColor;
 		this.accentColorArgb = accentColorArgb;
+		this.nameColorRgb = nameColorRgb;
 		this.textureLocation = WanderersQuestsMod.id("textures/entity/npc/" + id + ".png");
+		this.roleOverlayTextureLocation = WanderersQuestsMod.id("textures/entity/role_overlay_" + id + ".png");
 	}
 
 	public String getId() {
@@ -42,8 +46,16 @@ public enum NpcArchetype {
 		return accentColorArgb;
 	}
 
+	public int getNameColorRgb() {
+		return nameColorRgb;
+	}
+
 	public ResourceLocation getTextureLocation() {
 		return textureLocation;
+	}
+
+	public ResourceLocation getRoleOverlayTextureLocation() {
+		return roleOverlayTextureLocation;
 	}
 
 	public String getEntityTranslationKey() {
@@ -63,7 +75,7 @@ public enum NpcArchetype {
 	}
 
 	public MutableComponent getStyledDisplayName() {
-		return getDisplayName().withStyle(chatColor);
+		return getDisplayName().withStyle(style -> style.withColor(nameColorRgb));
 	}
 
 	public MutableComponent getTitleDisplayName() {

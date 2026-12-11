@@ -4,8 +4,9 @@
 
 ### Características principales
 
-- **Contratistas Especializados del Gremio y Jefe de la Aldea (`wanderers_quests:guild_npc`):** 3 especialistas con filtrado estricto (`hunter`, `explorer`, `gatherer`) repartidos de forma equilibrada en campamentos, más el raro **Jefe de la Aldea (`village_chief`)** con aparición del **8 %** en aldeas (`#minecraft:village`) y decretos exclusivos `SPECIAL`, invulnerabilidad configurable, deambulación acotada a `homePos` e indicadores flotantes (`!` / `?`).
-- **Generación de mundo (`wanderers_quests:explorer_camp` y detección de aldeas):** Campamentos de exploradores generados en llanuras, bosques y taigas del Overworld, y detección persistente única por aldea (`VillageChiefSavedData`) para el Jefe de la Aldea sin modificar plantillas Jigsaw.
+- **Nómadas de la Frontera — 5 Climas Universales, Skins 2 Capas y Accesorios 3D Nativos (v1.4.0):** Clasificación climática automática (`cold`, `arid`, `humid`, `temperate`, `dark`) compatible con biomas Vanilla y mods externos (*Terralith*, *Biomes O' Plenty*, etc.). Los NPCs lucen escala imponente (`1.06` especialistas, `1.10` Cazador/Jefe), 20 combinaciones de skins rústicas en 2 capas, accesorios geométricos 3D puros sin GeckoLib (manto animado y corona, mochila con manta, carcaj con flechas, tubo porta-mapas, capuchas y cuellos climáticos), manos limpias y placas de nombre con color por especialidad y subtítulo `[Rol • Clima]`.
+- **Contratistas Especializados del Gremio y Jefe de la Aldea (`wanderers_quests:guild_npc`):** 3 especialistas con filtrado estricto (`hunter`, `explorer`, `gatherer`) repartidos de forma equilibrada en cabañas, más el raro **Jefe de la Aldea (`village_chief`)** con aparición del **8 %** en aldeas (`#minecraft:village`) y decretos exclusivos `SPECIAL`, invulnerabilidad configurable, deambulación acotada a `homePos` e indicadores flotantes (`!` / `?`).
+- **Chozas-Cabañas Nómadas Adaptables y Salón del Jefe (*Chief's Hall*):** Estructuras `wanderers_quests:explorer_camp` rediseñadas como cabañas rústicas (11×11) con 5 paletas climáticas, chimenea humeante, mástil con estandarte, interior temático por rol y cimentación automática. En aldeas donde aparece el Jefe, se construye automáticamente el monumental **Salón del Jefe** (13×15, campanario con campana, braseros, trono y mesa de consejo) mediante un buscador inteligente de solares en 2 pasadas que protege las casas existentes.
 - **Misiones Data-Driven, Crafteo (`CRAFT_ITEM`) y Motor Dinámico (`SPECIAL` + Mods Externos):** Catálogo base de **65 misiones** (incluyendo **15 misiones de crafteo** con detección exacta de clic normal y *Shift + Clic* sin consumir los ítems fabricados), contratos automáticos para mods externos (reparto `50/50`, insignia `[Mod]`, 5–8 ofertas diarias según rango) y contratos **`SPECIAL` 100 % dinámicos** (Tier I–III, estética carmesí `#FF2E63`) con recompensas *God-Roll* y **Sets Completos Encantados de 4 piezas** con tooltips nativos completos.
 - **Progresión de Aventurero persistente:** 5 rangos (Novato a Maestro) que desbloquean contratos de mayor rareza, amplían el límite de misiones activas (`3` a `5`) y aumentan las ofertas simultáneas de cada NPC (`5` a `8`); los datos del jugador persisten entre sesiones y tras morir (`copyOnDeath()`).
 - **Multijugador cooperativo:** Progreso individual por `UUID` de jugador y crédito compartido en contratos de jefes (`KILL_BOSS`) para todos los participantes cercanos o que hayan infligido daño reciente.
@@ -36,7 +37,7 @@ El mod declara `"environment": "*"` en `fabric.mod.json`, por lo que **debe inst
 > [!WARNING]
 > **Errores frecuentes al iniciar el juego o servidor:**
 > - **Falta Fabric API:** Olvidar colocar el `.jar` de `fabric-api` dentro de la carpeta `mods/` impedirá que Fabric Loader inicie el mod.
-> - **Subversión incorrecta de Fabric API o del mod:** Cada subversión de Minecraft requiere su archivo exacto (por ejemplo, **no** uses `wanderers_quests-1.3.0+1.21.4.jar` ni `fabric-api-...+1.21.4.jar` sobre Minecraft `1.21.1`).
+> - **Subversión incorrecta de Fabric API o del mod:** Cada subversión de Minecraft requiere su archivo exacto (por ejemplo, **no** uses `wanderers_quests-1.4.0+1.21.4.jar` ni `fabric-api-...+1.21.4.jar` sobre Minecraft `1.21.1`).
 > - **Versión antigua de Java:** Ejecutar el servidor dedicado o lanzador con Java 17 provocará un error de versión de bytecode; asegúrate de usar **Java 21**.
 > - **Instalación en un solo lado en multijugador:** Como el mod registra entidades (`wanderers_quests:guild_npc`), ítems (`wanderers_quests:quest_journal`) y canales de red `CustomPayload`, debe estar presente tanto en el servidor como en todos los clientes que se conecten.
 
@@ -44,21 +45,21 @@ El mod declara `"environment": "*"` en `fabric.mod.json`, por lo que **debe inst
 
 1. Instala **Fabric Loader** (`>= 0.16.9`) para tu versión exacta de Minecraft (`1.21.1`, `1.21.4` o `1.21.5`).
 2. Descarga la versión correspondiente de **Fabric API** y colócala en la carpeta `mods` de tu instalación de Minecraft (`.minecraft/mods`).
-3. Copia el archivo `wanderers_quests-1.3.0+<versión_mc>.jar` (sin el sufijo `-sources`) dentro de la misma carpeta `mods`.
+3. Copia el archivo `wanderers_quests-1.4.0+<versión_mc>.jar` (sin el sufijo `-sources`) dentro de la misma carpeta `mods`.
 4. Inicia Minecraft con el perfil de Fabric.
 
 ### Instalación en Servidor Multijugador
 
 1. Instala **Fabric Server** (`>= 0.16.9`) con **Java 21** para la versión elegida (`1.21.1`, `1.21.4` o `1.21.5`).
-2. Coloca en la carpeta `mods/` del servidor tanto **Fabric API** como `wanderers_quests-1.3.0+<versión_mc>.jar`.
+2. Coloca en la carpeta `mods/` del servidor tanto **Fabric API** como `wanderers_quests-1.4.0+<versión_mc>.jar`.
 3. Asegúrate de que todos los jugadores instalen esa misma versión de Fabric Loader, Fabric API y Wanderer's Quests en sus clientes antes de conectarse.
 
 ---
 
 ## Cómo empezar a jugar (paso a paso)
 
-1. **Encuentra un Campamento de Exploradores (`explorer_camp`):**
-   Explora biomas templados del Overworld —llanuras (`#minecraft:has_structure/village_plains`), bosques (`#minecraft:is_forest`) y taigas (`#minecraft:is_taiga`)— para localizar campamentos del Gremio. Verás una tienda de lana verde y blanca, una fogata encendida, un farol y un **Explorador del Gremio** con un indicador **`!`** amarillo flotando sobre su cabeza.
+1. **Encuentra una Choza-Cabaña Nómada (`explorer_camp`) o un Salón del Jefe en Aldeas:**
+   Explora el Overworld (llanuras, bosques, taigas, desiertos, badlands, sabanas, junglas, pantanos o bosques oscuros) siguiendo las columnas de humo alto y mástiles con estandarte para ubicar las **Chozas-Cabañas Nómadas** adaptadas al clima local, cada una atendida por un especialista (`hunter`, `explorer` o `gatherer`) con su indicador **`!`** amarillo. En un **8 %** de las aldeas también encontrarás el imponente **Salón del Jefe (*Chief's Hall*)** custodiado por el **Jefe de la Aldea** con decretos `SPECIAL`.
 2. **Habla con el Contratista y recibe tu Diario:**
    Haz clic derecho sobre el NPC. Si es tu primera interacción (sin reputación, sin misiones previas y sin un diario en el inventario), te entregará automáticamente un **Diario de Encargos** (`wanderers_quests:quest_journal`) y se abrirá la pantalla de contratos.
 3. **Acepta un encargo y síguelo en el HUD:**
@@ -129,7 +130,9 @@ El mod declara `"environment": "*"` en `fabric.mod.json`, por lo que **debe inst
 | `/quests give <player> <quest_id>` | Asigna directamente una misión por su `ResourceLocation` (con autocompletado, omitiendo restricciones de rango, límite o cooldown). | Operador nivel `2` (`OP 2`) |
 | `/quests complete <player> <quest_id>` | Marca como completada una misión activa del jugador y le entrega inmediatamente sus recompensas de XP, objetos y reputación. | Operador nivel `2` (`OP 2`) |
 | `/quests reset <player>` | Reinicia a cero la reputación, el rango (`1`), las misiones activas, el historial, los cooldowns y la misión fijada del jugador. | Operador nivel `2` (`OP 2`) |
-| `/quests spawn <hunter\|explorer\|gatherer\|village_chief>` | Invoca un `wanderers_quests:guild_npc` del especialista o Jefe de la Aldea indicado en tu posición actual, fijando allí su `homePos`. | Operador nivel `2` (`OP 2`) |
+| `/quests spawn <hunter\|explorer\|gatherer\|village_chief> [cold\|arid\|humid\|temperate\|dark]` | Invoca un `wanderers_quests:guild_npc` del especialista o Jefe de la Aldea indicado en tu posición actual, autodetectando el clima del bioma o forzando el especificado. | Operador nivel `2` (`OP 2`) |
+| `/quests spawn cabin <hunter\|explorer\|gatherer> [cold\|arid\|humid\|temperate\|dark]` | Construye una **Choza-Cabaña Nómada** adaptable frente al jugador (con cimentación automática y especialista en el porche). | Operador nivel `2` (`OP 2`) |
+| `/quests spawn chief_hall [cold\|arid\|humid\|temperate\|dark]` | Erige el **Salón del Jefe (*Chief's Hall*)** frente al jugador con la paleta del clima elegido e invoca al Jefe de la Aldea en el estrado. | Operador nivel `2` (`OP 2`) |
 
 ---
 
@@ -151,6 +154,13 @@ Se genera automáticamente al iniciar el mod por primera vez y puede recargarse 
 | `allowTurnInAtAnyNpc` | `boolean` | `true` | `true` / `false` | Permite entregar contratos normales en cualquier especialista (los contratos `SPECIAL` siempre exigen su Jefe emisor). |
 | `strictNpcSpecialization` | `boolean` | `true` | `true` / `false` | Activa el filtrado estricto de `hunter`, `explorer` y `gatherer` sin mezclar categorías. |
 | `hudEnabled` | `boolean` | `true` | `true` / `false` | Activa o desactiva el renderizado en cliente del widget HUD de misión fijada. |
+| `enableBiomeAdaptation` | `boolean` | `true` | `true` / `false` | Adapta automáticamente las skins, accesorios 3D y paletas de estructuras al clima del bioma (`cold`, `arid`, `humid`, `temperate`, `dark`). |
+| `enableNpcImposingScale` | `boolean` | `true` | `true` / `false` | Aplica la escala nativa `Attributes.SCALE` a los contratistas y al Jefe de la Aldea. |
+| `npcSpecialistScale` / `npcImposingScale` | `double` | `1.06` / `1.10` | `0.5` – `2.0` | Escala base aplicada a `explorer`/`gatherer` (`1.06`) y a `hunter`/`village_chief` (`1.10`). |
+| `enableNpc3dAccessories` | `boolean` | `true` | `true` / `false` | Activa el renderizado de accesorios geométricos 3D nativos (manto, corona, mochila, carcaj, tubo porta-mapas, capuchas y cuellos). |
+| `enableNomadCabinStructures` | `boolean` | `true` | `true` / `false` | Genera la Choza-Cabaña Nómada adaptable en `wanderers_quests:explorer_camp` (si se desactiva, usa un campamento mínimo de respaldo). |
+| `enableVillageChiefHall` | `boolean` | `true` | `true` / `false` | Construye el Salón del Jefe en un solar limpio de las aldeas que aprueben el 8 % (con respaldo en la plaza si el terreno es imposible). |
+| `enableNpcCosmeticGear` | `boolean` | `false` | `true` / `false` | Clave heredada mantenida en `false` por retrocompatibilidad (los NPCs mantienen siempre las manos vacías en v1.4.0). |
 | `enableVillageChief` | `boolean` | `true` | `true` / `false` | Habilita la aparición automática del Jefe de la Aldea en aldeas del Overworld (`#minecraft:village`). |
 | `villageChiefSpawnChance` | `double` | `0.08` | `0.0` – `1.0` | Probabilidad única por aldea de generar un Jefe de la Aldea (`0.08` = 8 %). |
 | `villageChiefMinQuests` / `MaxQuests` | `int` | `1` / `3` | `1` – `5` | Número mínimo y máximo de contratos `SPECIAL` fijos por cada Jefe de la Aldea. |
@@ -268,9 +278,9 @@ El proyecto utiliza **Gradle 9.8.2**, **Fabric Loom `1.17.21`**, **Official Moja
 
 Al ejecutar `chiseledBuild` (o `build` en cualquier subversión), la tarea `buildAndCollect` copia automáticamente todos los artefactos finales remapeados a la carpeta raíz **`build/libs/`**:
 
-- `build/libs/wanderers_quests-1.3.0+1.21.1.jar` *(y `-sources.jar`)*
-- `build/libs/wanderers_quests-1.3.0+1.21.4.jar` *(y `-sources.jar`)*
-- `build/libs/wanderers_quests-1.3.0+1.21.5.jar` *(y `-sources.jar`)*
+- `build/libs/wanderers_quests-1.4.0+1.21.1.jar` *(y `-sources.jar`)*
+- `build/libs/wanderers_quests-1.4.0+1.21.4.jar` *(y `-sources.jar`)*
+- `build/libs/wanderers_quests-1.4.0+1.21.5.jar` *(y `-sources.jar`)*
 
 *(También se conservan individualmente en `versions/<versión>/build/libs/`.)*
 

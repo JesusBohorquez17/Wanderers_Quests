@@ -9,6 +9,7 @@ import com.wanderersquests.compat.DynamicModQuestGenerator;
 import com.wanderersquests.compat.DynamicRewardScanner;
 import com.wanderersquests.compat.DynamicSpecialQuestGenerator;
 import com.wanderersquests.config.ModConfig;
+import com.wanderersquests.entity.BiomeClimate;
 import com.wanderersquests.entity.GuildNpcEntity;
 import com.wanderersquests.entity.ModEntities;
 import com.wanderersquests.entity.NpcArchetype;
@@ -23,6 +24,8 @@ import com.wanderersquests.quest.QuestManager;
 import com.wanderersquests.quest.QuestObjective;
 import com.wanderersquests.quest.QuestRarity;
 import com.wanderersquests.quest.SpecialDifficultyTier;
+import com.wanderersquests.world.NomadCabinBuilder;
+import com.wanderersquests.world.VillageChiefHallBuilder;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
@@ -31,6 +34,7 @@ import net.minecraft.commands.SharedSuggestionProvider;
 import net.minecraft.commands.arguments.EntityArgument;
 import net.minecraft.commands.arguments.ResourceLocationArgument;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -38,6 +42,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.level.levelgen.Heightmap;
 //? if >=1.21.2 {
 /*import net.minecraft.world.entity.EntitySpawnReason;*/
 //?}
@@ -60,6 +65,20 @@ public final class QuestCommands {
 			"village_chief"
 	);
 
+	private static final Set<String> SPAWN_CABIN_ROLES = Set.of(
+			"hunter",
+			"explorer",
+			"gatherer"
+	);
+
+	private static final Set<String> SPAWN_CLIMATES = Set.of(
+			"cold",
+			"arid",
+			"humid",
+			"temperate",
+			"dark"
+	);
+
 	private static final SuggestionProvider<CommandSourceStack> SUGGEST_ALL_QUESTS = (context, builder) ->
 			SharedSuggestionProvider.suggestResource(QuestManager.getInstance().getQuestsMap().keySet(), builder);
 
@@ -80,6 +99,12 @@ public final class QuestCommands {
 
 	private static final SuggestionProvider<CommandSourceStack> SUGGEST_ARCHETYPES = (context, builder) ->
 			SharedSuggestionProvider.suggest(SPAWN_ARCHETYPES, builder);
+
+	private static final SuggestionProvider<CommandSourceStack> SUGGEST_CABIN_ROLES = (context, builder) ->
+			SharedSuggestionProvider.suggest(SPAWN_CABIN_ROLES, builder);
+
+	private static final SuggestionProvider<CommandSourceStack> SUGGEST_CLIMATES = (context, builder) ->
+			SharedSuggestionProvider.suggest(SPAWN_CLIMATES, builder);
 
 	private static final SuggestionProvider<CommandSourceStack> SUGGEST_COMPAT_MODS = (context, builder) -> {
 		Set<String> modIds = new TreeSet<>();
@@ -193,12 +218,49 @@ public final class QuestCommands {
 				)
 				.then(Commands.literal("spawn")
 						.requires(source -> source.hasPermission(2))
+						.then(Commands.literal("cabin")
+								.then(Commands.argument("role", StringArgumentType.word())
+										.suggests(SUGGEST_CABIN_ROLES)
+										.executes(ctx -> executeSpawnCabin(
+												ctx.getSource(),
+												StringArgumentType.getString(ctx, "role"),
+												null
+										))
+										.then(Commands.argument("climate", StringArgumentType.word())
+												.suggests(SUGGEST_CLIMATES)
+												.executes(ctx -> executeSpawnCabin(
+														ctx.getSource(),
+														StringArgumentType.getString(ctx, "role"),
+														StringArgumentType.getString(ctx, "climate")
+												))
+										)
+								)
+						)
+						.then(Commands.literal("chief_hall")
+								.executes(ctx -> executeSpawnChiefHall(ctx.getSource(), null))
+								.then(Commands.argument("climate", StringArgumentType.word())
+										.suggests(SUGGEST_CLIMATES)
+										.executes(ctx -> executeSpawnChiefHall(
+												ctx.getSource(),
+												StringArgumentType.getString(ctx, "climate")
+										))
+								)
+						)
 						.then(Commands.argument("archetype", StringArgumentType.word())
 								.suggests(SUGGEST_ARCHETYPES)
 								.executes(ctx -> executeSpawn(
 										ctx.getSource(),
-										StringArgumentType.getString(ctx, "archetype")
+										StringArgumentType.getString(ctx, "archetype"),
+										null
 								))
+								.then(Commands.argument("climate", StringArgumentType.word())
+										.suggests(SUGGEST_CLIMATES)
+										.executes(ctx -> executeSpawn(
+												ctx.getSource(),
+												StringArgumentType.getString(ctx, "archetype"),
+												StringArgumentType.getString(ctx, "climate")
+										))
+								)
 						)
 				)
 				.then(Commands.literal("compat")
@@ -682,7 +744,7 @@ public final class QuestCommands {
 		return 1;
 	}
 
-	private static int executeSpawn(CommandSourceStack source, String rawArchetype) {
+	private static int executeSpawn(CommandSourceStack source, String rawArchetype, String rawClimate) {
 		Optional<NpcArchetype> optionalArchetype = NpcArchetype.fromId(rawArchetype);
 		if (optionalArchetype.isEmpty()) {
 			source.sendFailure(Component.translatable("command.wanderers_quests.spawn.invalid_archetype", rawArchetype));
@@ -692,7 +754,22 @@ public final class QuestCommands {
 		NpcArchetype archetype = optionalArchetype.get();
 		ServerLevel level = source.getLevel();
 		Vec3 pos = source.getPosition();
+		BlockPos blockPos = BlockPos.containing(pos);
 		float yaw = source.getRotation().y;
+
+		BiomeClimate climate;
+		if (rawClimate != null && !rawClimate.isBlank()) {
+			Optional<BiomeClimate> optionalClimate = BiomeClimate.fromId(rawClimate);
+			if (optionalClimate.isEmpty()) {
+				source.sendFailure(Component.translatable("command.wanderers_quests.spawn.invalid_climate", rawClimate));
+				return 0;
+			}
+			climate = optionalClimate.get();
+		} else {
+			climate = ModConfig.get().enableBiomeAdaptation
+					? BiomeClimate.fromBiome(level.getBiome(blockPos))
+					: BiomeClimate.TEMPERATE;
+		}
 
 		//? if >=1.21.2 {
 		/*GuildNpcEntity npc = ModEntities.GUILD_NPC.create(level, EntitySpawnReason.COMMAND);*/
@@ -712,7 +789,9 @@ public final class QuestCommands {
 		npc.setYHeadRot(yaw);
 		npc.setYBodyRot(yaw);
 		npc.setArchetype(archetype);
-		npc.setHomePos(BlockPos.containing(pos));
+		npc.setBiomeClimate(climate);
+		npc.applyAppearanceFromConfig();
+		npc.setHomePos(blockPos);
 		npc.setPersistenceRequired();
 
 		if (!level.addFreshEntity(npc)) {
@@ -743,10 +822,118 @@ public final class QuestCommands {
 		);
 
 		source.sendSuccess(() -> Component.translatable(
-				"command.wanderers_quests.spawn.success",
+				"command.wanderers_quests.spawn.success_with_climate",
 				npc.getDisplayName(),
-				archetype.getId()
+				archetype.getId(),
+				climate.getDisplayName()
 		).withStyle(ChatFormatting.GREEN), true);
+		return 1;
+	}
+
+	private static int executeSpawnCabin(CommandSourceStack source, String rawRole, String rawClimate) {
+		Optional<NpcArchetype> optionalRole = NpcArchetype.fromId(rawRole);
+		if (optionalRole.isEmpty() || optionalRole.get().isVillageChief()) {
+			source.sendFailure(Component.translatable("command.wanderers_quests.spawn_cabin.invalid_role", rawRole));
+			return 0;
+		}
+		NpcArchetype role = optionalRole.get();
+		ServerLevel level = source.getLevel();
+		Vec3 pos = source.getPosition();
+		Direction lookDir = Direction.fromYRot(source.getRotation().y);
+		if (!lookDir.getAxis().isHorizontal()) {
+			lookDir = Direction.NORTH;
+		}
+		Direction cabinFacing = lookDir.getOpposite();
+
+		BlockPos basePos = BlockPos.containing(pos).relative(lookDir, 8);
+		int surfaceY = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, basePos.getX(), basePos.getZ()) - 1;
+		int originY = Math.abs(surfaceY - basePos.getY()) <= 10 ? surfaceY : basePos.getY() - 1;
+		BlockPos cabinOrigin = new BlockPos(basePos.getX(), originY, basePos.getZ());
+
+		BiomeClimate climate;
+		if (rawClimate != null && !rawClimate.isBlank()) {
+			Optional<BiomeClimate> optionalClimate = BiomeClimate.fromId(rawClimate);
+			if (optionalClimate.isEmpty()) {
+				source.sendFailure(Component.translatable("command.wanderers_quests.spawn.invalid_climate", rawClimate));
+				return 0;
+			}
+			climate = optionalClimate.get();
+		} else {
+			climate = ModConfig.get().enableBiomeAdaptation
+					? BiomeClimate.fromBiome(level.getBiome(cabinOrigin))
+					: BiomeClimate.TEMPERATE;
+		}
+
+		NomadCabinBuilder.buildCabin(level, cabinOrigin, cabinFacing, climate, role, null, true, true);
+		level.playSound(
+				null,
+				cabinOrigin.getX() + 0.5D,
+				cabinOrigin.getY() + 1.0D,
+				cabinOrigin.getZ() + 0.5D,
+				SoundEvents.WOOD_PLACE,
+				SoundSource.BLOCKS,
+				1.0F,
+				0.9F
+		);
+
+		source.sendSuccess(() -> Component.translatable(
+				"command.wanderers_quests.spawn_cabin.success",
+				role.getTitleDisplayName(),
+				climate.getDisplayName(),
+				cabinOrigin.getX(),
+				cabinOrigin.getY(),
+				cabinOrigin.getZ()
+		).withStyle(ChatFormatting.GREEN), true);
+		return 1;
+	}
+
+	private static int executeSpawnChiefHall(CommandSourceStack source, String rawClimate) {
+		ServerLevel level = source.getLevel();
+		Vec3 pos = source.getPosition();
+		Direction lookDir = Direction.fromYRot(source.getRotation().y);
+		if (!lookDir.getAxis().isHorizontal()) {
+			lookDir = Direction.NORTH;
+		}
+		Direction hallFacing = lookDir.getOpposite();
+
+		BlockPos basePos = BlockPos.containing(pos).relative(lookDir, 11);
+		int surfaceY = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, basePos.getX(), basePos.getZ()) - 1;
+		int originY = Math.abs(surfaceY - basePos.getY()) <= 10 ? surfaceY : basePos.getY() - 1;
+		BlockPos hallOrigin = new BlockPos(basePos.getX(), originY, basePos.getZ());
+
+		BiomeClimate climate;
+		if (rawClimate != null && !rawClimate.isBlank()) {
+			Optional<BiomeClimate> optionalClimate = BiomeClimate.fromId(rawClimate);
+			if (optionalClimate.isEmpty()) {
+				source.sendFailure(Component.translatable("command.wanderers_quests.spawn.invalid_climate", rawClimate));
+				return 0;
+			}
+			climate = optionalClimate.get();
+		} else {
+			climate = ModConfig.get().enableBiomeAdaptation
+					? BiomeClimate.fromBiome(level.getBiome(hallOrigin))
+					: BiomeClimate.TEMPERATE;
+		}
+
+		VillageChiefHallBuilder.buildHall(level, hallOrigin, hallFacing, climate, true, true);
+		level.playSound(
+				null,
+				hallOrigin.getX() + 0.5D,
+				hallOrigin.getY() + 2.0D,
+				hallOrigin.getZ() + 0.5D,
+				SoundEvents.BELL_RESONATE,
+				SoundSource.BLOCKS,
+				1.0F,
+				0.95F
+		);
+
+		source.sendSuccess(() -> Component.translatable(
+				"command.wanderers_quests.spawn_chief_hall.success",
+				climate.getDisplayName(),
+				hallOrigin.getX(),
+				hallOrigin.getY(),
+				hallOrigin.getZ()
+		).withStyle(ChatFormatting.GOLD), true);
 		return 1;
 	}
 }
